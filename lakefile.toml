@@ -19,10 +19,10 @@ name = "BrownianMotion"
 git = "https://github.com/RemyDegenne/brownian-motion.git"
 rev = "4d52fa776130a29d4ad7d6eda2035a919c0b4696"
 
-# raphaelrrcoelho/formal-mathfin: the compensated-Poisson (Itô-Lévy) `L²` isometry on the closure
-# of marked simple integrands, consumed through `Poisson/MathFinBridge.lean` (cited axiom #6's
-# isometry conjunct). Pinned to the commit whose lake-manifest resolves Mathlib to this repo's pin
-# and BrownianMotion to the revision required above. Declared before mathlib for the same reason.
+# raphaelrrcoelho/formal-mathfin: Doob's discrete `L^p` maximal inequality, consumed by
+# `Probability/DoobContinuous.lean`. Pinned to the commit whose lake-manifest resolves Mathlib to
+# this repo's pin and BrownianMotion to the revision required above. Declared before mathlib for
+# the same reason.
 [[require]]
 name = "MathFin"
 git = "https://github.com/raphaelrrcoelho/formal-mathfin.git"
@@ -36,10 +36,9 @@ rev = "81a5d257c8e410db227a6665ed08f64fea08e997"
 [[lean_lib]]
 name = "LevyStochCalc"
 
-# P10 F4 fix (red-team 2nd audit, 2026-05-23): examples library for
-# end-to-end public-API usage examples. Compiles separately from the
-# main library to keep example breakage from blocking the headline
-# build, but is verified by `lake build LevyStochCalcExamples`.
+# Examples library: end-to-end public-API usage and the non-vacuity witnesses. Compiles separately
+# from the main library to keep example breakage from blocking the headline build, but is
+# verified by `lake build LevyStochCalcExamples`.
 [[lean_lib]]
 name = "LevyStochCalcExamples"
 srcDir = "examples"

@@ -34,8 +34,7 @@ on 2026-09-15 as `BSDEJ.Solves.exists_unique_solvesBSDEJ` (`BSDEJ/ExistenceUniqu
 entry `Resolved #9`) — and the others were deleted or re-derived; the ledger's index says which.
 Two upstream `lake require`s at the shared Mathlib pin are load-bearing: `RemyDegenne/brownian-motion` discharges Brownian existence (#1) and
 supplies the càdlàg regularisation behind #6 and #13b; `raphaelrrcoelho/formal-mathfin`
-supplies Doob's `L²` maximal inequality (`Probability/DoobContinuous.lean`) and an Itô–Lévy
-isometry bridge (`Poisson/MathFinBridge.lean`) that #6 did not need in the end. Mathlib still
+supplies Doob's `L²` maximal inequality (`Probability/DoobContinuous.lean`). Mathlib still
 has no Itô integral, BSDE, Poisson random measure or PRP, so this math is being proved, not
 ported. See `Plan.md`.
 

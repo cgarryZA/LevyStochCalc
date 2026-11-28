@@ -86,7 +86,7 @@ LevyStochCalc/
 ├── Brownian/          — Brownian motion, its filtration, the L² Itô integral
 │                        and its algebra, Itô's formula, the Brownian PRP
 ├── Poisson/           — Poisson random measures, the compensated L² Itô-Lévy
-│                        integral, mark-step calculus, MathFin bridge
+│                        integral, mark-step calculus
 ├── Martingale/        — right-continuity, càdlàg modification, BDG, compensators
 ├── Driver/            — the joint Lévy driver (W, N): existence, germ
 │                        independence, the càdlàg conditional-expectation martingale
@@ -104,8 +104,7 @@ modules and 41 symbols downstream formalisations pin.
 
 ## Scope (deliberate omissions)
 
-P3 F7-F9, P8, P9 F1-F2 (red-team 2nd audit 2026-05-23): documented
-out-of-scope items so downstream readers don't expect content the
+Out-of-scope items, listed so downstream readers don't expect content the
 library doesn't claim.
 
 * **`BSDEJData` is scalar-Y, Lipschitz-driver only.** Vector-Y BSDEJ

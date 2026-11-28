@@ -187,7 +187,8 @@ below says so. When Mathlib formalises the underlying theorem, the `axiom` is re
   stays live: (i) that every progressively measurable `L²` integrand `φ` of the axiom's hypothesis class lies
   in that closure (the predictable-`L²` density the upstream calls a deferred summit), (ii) the martingale
   and compensator-martingale conjuncts, (iii) the càdlàg modification. The bridge is a `def`, not a
-  relocation of the axiom's statement.
+  relocation of the axiom's statement. The bridge was deleted on 2026-11-28: the proof of #6 never used
+  it and nothing else imported it.
 * **Integrand-class caveat (2026-09-06) — resolved the same day (X2-2)**: the original `h_progMeas` hypothesis admitted only integrands a.s. constant in `ω` for each time (see "Integrand-class audit" below). The theorem is now stated for `Probability.MarkedProgressivelyMeasurable ℱ φ` (genuine progressive measurability of the marked integrand) with respect to any filtration `ℱ` for which `N` is a Poisson random measure (`IsPoissonFiltration N ℱ`), and `stochasticIntegral` takes `(ℱ, hℱ)` as arguments; the proof was re-run over that class without any change to the analytic argument. `#print axioms` still lists only the three standard axioms.
 
 ### Retired #7: `LevyStochCalc.Poisson.Compensated.cauchySeq_simpleIntegralLp_compensated` (DELETED 2026-05-22)

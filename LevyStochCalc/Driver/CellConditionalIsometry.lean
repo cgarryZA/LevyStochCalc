@@ -329,7 +329,7 @@ theorem condExp_brownian_cell_mul_increment
       simp [hVdef, Set.indicator_of_mem, Set.indicator_of_notMem, hω]
   rw [hleft, hpol]
   refine integral_congr_ae (Eventually.of_forall fun ω => ?_)
-  show ∫ s in Set.Icc (0 : ℝ) b, V ω * indIoc Ω a b ω s * H ω s * indIoc Ω a b ω s ∂volume
+  change ∫ s in Set.Icc (0 : ℝ) b, V ω * indIoc Ω a b ω s * H ω s * indIoc Ω a b ω s ∂volume
       = S.indicator (fun x => ∫ s in Set.Ioc a b, H x s ∂volume) ω
   rw [setIntegral_Icc_mul_indIoc_mul (H := H) (V := V) ha ω]
   by_cases hω : ω ∈ S <;>

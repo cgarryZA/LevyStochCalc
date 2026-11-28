@@ -187,7 +187,7 @@ theorem stochasticIntegral_cellMarkIndicator_ae_eq
     rw [hfun, setIntegral_indicator (measurableSet_Ioc.prod hA), Set.inter_eq_right.mpr hsub,
       setIntegral_const]
     simp [MeasureTheory.measureReal_def]
-  show (∫ q in Set.Ioc (0 : ℝ) b ×ˢ A, cellMarkIndicator Ω a b A ω q.1 q.2 ∂D.N.N ω)
+  change (∫ q in Set.Ioc (0 : ℝ) b ×ˢ A, cellMarkIndicator Ω a b A ω q.1 q.2 ∂D.N.N ω)
       - ∫ q in Set.Ioc (0 : ℝ) b ×ˢ A, cellMarkIndicator Ω a b A ω q.1 q.2
           ∂Poisson.referenceIntensity ν
     = D.N.compensated (Set.Ioc a b ×ˢ A) ω
@@ -324,7 +324,7 @@ theorem condExp_compensated_cell_mul_compensated_count
       ring
     · rw [cellMarkIndicator_eq_zero_of_notMem_Ioc (A := A) ω hs e]
       ring
-  show ∫ s in Set.Icc (0 : ℝ) b, ∫ e,
+  change ∫ s in Set.Icc (0 : ℝ) b, ∫ e,
         GV.toFun ω s e * cellMarkIndicator Ω a b A ω s e ∂ν ∂volume
       = S.indicator (fun x => ∫ s in Set.Ioc a b, ∫ e in A, φ x s e ∂ν ∂volume) ω
   simp_rw [hpt, integral_const_mul]
