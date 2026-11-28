@@ -52,22 +52,41 @@ def unit(name: str, salt: str = "") -> float:
 # The project and the probe
 
 
+def glob_modules(root: Path, src: str, glob: str) -> list[str]:
+    """The modules a Lake glob names: `A` is that module, `A.*` it and every module under it,
+    `A.+` every module under it."""
+    if not glob.endswith((".*", ".+")):
+        return [glob]
+    base, here = glob[:-2], root / src
+    own = glob.endswith(".*") and (here / (base.replace(".", "/") + ".lean")).exists()
+    under = sorted(".".join(f.relative_to(here).with_suffix("").parts)
+                   for f in (here / base.replace(".", "/")).rglob("*.lean"))
+    return [base] * own + under
+
+
 def lake_libraries(root: Path, only: list[str] | None = None) -> list[tuple[list[str], str]]:
-    """Each `lean_lib` of `lakefile.toml` (those named in `only`, when given): its root modules
-    and its source directory."""
+    """Each `lean_lib` of `lakefile.toml` (those named in `only`, when given): the modules to
+    import for it and its source directory. The modules are those of its `globs`, when it has
+    them, since a root module need not import every module Lake builds; else its roots."""
     text = (root / "lakefile.toml").read_text()
     libs = []
     for block in text.split("[[lean_lib]]")[1:]:
         block = block.split("[[")[0]
         name = re.search(r'^name\s*=\s*"([^"]+)"', block, re.M).group(1)
-        src = re.search(r'^srcDir\s*=\s*"([^"]+)"', block, re.M)
-        roots = re.search(r"^roots\s*=\s*\[(.*?)\]", block, re.M | re.S)
         if only and name not in only:
             continue
-        libs.append((re.findall(r'"([^"]+)"', roots.group(1)) if roots else [name],
-                     src.group(1) if src else "."))
+
+        def strings(key):
+            found = re.search(rf"^{key}\s*=\s*\[(.*?)\]", block, re.M | re.S)
+            return re.findall(r'"([^"]+)"', found.group(1)) if found else []
+
+        src = re.search(r'^srcDir\s*=\s*"([^"]+)"', block, re.M)
+        src = src.group(1) if src else "."
+        modules = [m for g in strings("globs") for m in glob_modules(root, src, g)]
+        libs.append((modules or strings("roots") or [name], src))
     if not libs:
-        sys.exit("atlas: lakefile.toml has no such lean_lib" if only else "atlas: lakefile.toml has no lean_lib")
+        sys.exit("atlas: lakefile.toml has no such lean_lib" if only
+                 else "atlas: lakefile.toml has no lean_lib")
     return libs
 
 
@@ -176,16 +195,17 @@ def module_words(module: str, strip: str | None) -> list[str]:
     return parts[:-1] + (WORD.findall(parts[-1]) or [parts[-1]])
 
 
-def clusters_of(nodes: list[dict], strip: str | None, target: int, smallest: int):
+def clusters_of(nodes: list[dict], links: list[list[int]], strip: str | None, target: int,
+                smallest: int):
     """About `target` clusters, and each one's key (its levels, with `…` last when it is what
-    a cut left of its parent). Start from the first level and keep cutting the largest cluster
-    at its next level, until there are `target` of them and none holds more than a twelfth of
-    the declarations (or there are a third as many again); what a cut leaves too small to stand
-    stays with its parent."""
+    a cut left of its parent). Start from the whole project and keep cutting the largest
+    cluster at its next level, until there are `target` of them and none holds more than a
+    twelfth of the declarations (or there are a third as many again). What a cut leaves too
+    small to stand stays with its parent. The first cut keeps at most two thirds of `target`,
+    so that a project of many small families still has clusters to spend on its large ones;
+    each family it leaves joins the cluster it shares the most uses (`links`) with."""
     words = [module_words(d["module"], strip) for d in nodes]
-    groups: dict[tuple, list[int]] = defaultdict(list)
-    for i, w in enumerate(words):
-        groups[tuple(w[:1])].append(i)
+    groups: dict[tuple, list[int]] = {(): list(range(len(nodes)))}
     done: set[tuple] = set()
     while True:
         open_ = [k for k in groups if k not in done]
@@ -211,6 +231,9 @@ def clusters_of(nodes: list[dict], strip: str | None, target: int, smallest: int
                 groups[only] = members
             continue
         big = {k: v for k, v in parts.items() if len(v) >= smallest and k != key}
+        if not key:
+            keep = sorted(big, key=lambda k: (-len(big[k]), k))[:target * 2 // 3]
+            big = {k: big[k] for k in keep}
         if not big:
             done.add(key)
             continue
@@ -221,6 +244,14 @@ def clusters_of(nodes: list[dict], strip: str | None, target: int, smallest: int
             # What is left keeps the parent's name and is not cut again.
             groups[key + ("…",)] = rest
             done.add(key + ("…",))
+    home = {i: k for k, members in groups.items() if k != ("…",) for i in members}
+    families: dict[str, list[int]] = defaultdict(list)
+    for i in groups.pop(("…",), []):
+        families[words[i][0]].append(i)
+    for _, members in sorted(families.items()):
+        ties = Counter(home[j] for i in members for j in links[i] if j in home)
+        best = max(ties, key=lambda k: (ties[k], k)) if ties else ("…",)
+        groups.setdefault(best, []).extend(members)
     order = sorted(groups, key=lambda k: (-len(groups[k]), k))
     cluster = [0] * len(nodes)
     for c, key in enumerate(order):
@@ -521,7 +552,8 @@ def build(root: Path, libs, decls: list[dict], headline: list[str], title: str |
         for j in us:
             users[j].append(i)
     main_root = libs[0][0][0].split(".")[0]
-    cluster, labels = labelled_clusters(nodes, main_root, target)
+    cluster, labels = labelled_clusters(nodes, [u + v for u, v in zip(uses, users)], main_root,
+                                        target)
     height, needs, breaks, comp = measure(n, uses, users)
 
     names = [d["name"] for d in nodes]
@@ -601,9 +633,10 @@ def build(root: Path, libs, decls: list[dict], headline: list[str], title: str |
     }
 
 
-def labelled_clusters(nodes, strip, target):
+def labelled_clusters(nodes, links, strip, target):
     """The clusters and a label for each: directories apart, the words of a file name together
-    (`Ito · JumpFormula`)."""
+    (`Ito · JumpFormula`). A label names the family a cluster was cut as, not the small
+    families that joined it."""
     smallest = max(12, len(nodes) // 140)
     dir_levels = []
     for d in nodes:
@@ -611,7 +644,7 @@ def labelled_clusters(nodes, strip, target):
         if strip and parts[0] == strip and len(parts) > 1:
             parts = parts[1:]
         dir_levels.append(len(parts) - 1)
-    cluster, keys = clusters_of(nodes, strip, target, smallest)
+    cluster, keys = clusters_of(nodes, links, strip, target, smallest)
     words = [module_words(d["module"], strip) for d in nodes]
     members = [[] for _ in keys]
     for i, c in enumerate(cluster):
@@ -620,21 +653,24 @@ def labelled_clusters(nodes, strip, target):
     for key, ms in zip(keys, members):
         rest = key[-1:] == ("…",)
         levels = list(key[:-1] if rest else key)
+        own = [i for i in ms if words[i][:len(levels)] == levels] or ms
         if not rest:
             # What the members' names share may say more than the level the cut was made at
             # (`MarkStep` where the cut was at `Mark`).
             shared = []
-            for level in zip(*(words[i] for i in ms)):
+            for level in zip(*(words[i] for i in own)):
                 if len(set(level)) != 1:
                     break
                 shared.append(level[0])
             levels = shared if len(shared) > len(levels) else levels
-        dirs = min(min(dir_levels[i] for i in ms), len(levels))
+        dirs = min(min(dir_levels[i] for i in own), len(levels))
         head, tail = levels[:dirs], "".join(levels[dirs:])
         if tail and head and tail == head[-1]:
             tail += "…"     # files of `Ito/` whose names start with `Ito`
-        label = " · ".join(head + ([tail] if tail else [])) or "(top level)"
-        labels.append(label + (" · other" if rest else ""))
+        label = " · ".join(head + ([tail] if tail else []))
+        if rest:
+            label = f"{label} · other" if label else "Other"
+        labels.append(label or "(top level)")
     return cluster, labels
 
 
