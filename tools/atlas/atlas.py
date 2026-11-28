@@ -484,13 +484,19 @@ JEWELS = (255, 195, 305, 155, 25, 80, 350, 230, 125, 55, 285, 175)
 
 
 def palette(labels: list[str], dark: bool) -> list[str]:
-    """A colour for each cluster. Clusters of one directory share a stone's hue and differ a
-    little in hue and in depth, so that the map has a few families of colour, not a rainbow."""
-    family: dict[str, int] = {}
+    """A colour for each cluster. Clusters of one family share a stone's hue and differ a
+    little in hue and in depth, so that the map has a few families of colour, not a rainbow.
+    A family is a first-level directory, or a second-level one where one directory holds more
+    than half the clusters."""
+    parts = [label.split(" · ") for label in labels]
+    depth = 1
+    if labels and max(Counter(p[0] for p in parts).values()) * 2 > len(labels):
+        depth = 2
+    family: dict[tuple, int] = {}
     met = Counter()
     out = []
-    for label in labels:
-        head = label.split(" · ")[0]
+    for p in parts:
+        head = tuple(p[:depth])
         f = family.setdefault(head, len(family))
         j = met[head]
         met[head] += 1
@@ -525,6 +531,8 @@ def build(root: Path, libs, decls: list[dict], headline: list[str], title: str |
         found = [i for i, nm in enumerate(shown) if nm == h or nm.endswith("." + h)]
         if not found:
             print(f"atlas: no declaration named {h}", file=sys.stderr)
+        # A statement and its proof may share a last name: the proof, which rests on more.
+        found.sort(key=lambda i: (nodes[i]["kind"] != "theorem", -needs[i], names[i]))
         heads += [i for i in found if i not in heads][:1]
     if not heads:
         # With none named: the theorems nothing uses that rest on the most.

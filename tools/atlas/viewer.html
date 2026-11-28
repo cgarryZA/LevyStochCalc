@@ -445,7 +445,7 @@ function setLabels() {
 const TUNED_AT = 7.5;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function gainsAt(k) {
-  return { thread: clamp(k ** 1.2, 0.08, 1.35), marked: clamp(k, 0.45, 1.35), point: clamp(k ** 1.6, 0.12, 1.1),
+  return { thread: clamp(k ** 1.2, 0.08, 1.15), marked: clamp(k, 0.45, 1.35), point: clamp(k ** 1.6, 0.12, 1),
            halo: clamp(k * k, 0.05, 1) };
 }
 const gains = () => gainsAt(2 ** view.zoom / TUNED_AT);
