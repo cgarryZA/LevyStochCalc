@@ -52,8 +52,9 @@ def unit(name: str, salt: str = "") -> float:
 # The project and the probe
 
 
-def lake_libraries(root: Path) -> list[tuple[list[str], str]]:
-    """Each `lean_lib` of `lakefile.toml`: its root modules and its source directory."""
+def lake_libraries(root: Path, only: list[str] | None = None) -> list[tuple[list[str], str]]:
+    """Each `lean_lib` of `lakefile.toml` (those named in `only`, when given): its root modules
+    and its source directory."""
     text = (root / "lakefile.toml").read_text()
     libs = []
     for block in text.split("[[lean_lib]]")[1:]:
@@ -61,8 +62,12 @@ def lake_libraries(root: Path) -> list[tuple[list[str], str]]:
         name = re.search(r'^name\s*=\s*"([^"]+)"', block, re.M).group(1)
         src = re.search(r'^srcDir\s*=\s*"([^"]+)"', block, re.M)
         roots = re.search(r"^roots\s*=\s*\[(.*?)\]", block, re.M | re.S)
+        if only and name not in only:
+            continue
         libs.append((re.findall(r'"([^"]+)"', roots.group(1)) if roots else [name],
                      src.group(1) if src else "."))
+    if not libs:
+        sys.exit("atlas: lakefile.toml has no such lean_lib" if only else "atlas: lakefile.toml has no lean_lib")
     return libs
 
 
@@ -500,9 +505,8 @@ def palette(labels: list[str], dark: bool) -> list[str]:
 # ---------------------------------------------------------------------------------------------
 
 
-def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
+def build(root: Path, libs, decls: list[dict], headline: list[str], title: str | None,
           target: int) -> dict:
-    libs = lake_libraries(root)
     nodes, st, va = fold(decls)
     n = len(nodes)
     uses = [sorted(st[i] | va[i]) for i in range(n)]
@@ -636,16 +640,19 @@ def main() -> None:
     ap.add_argument("--headline", action="append", default=[],
                     help="a headline theorem (repeat; the first is starred)")
     ap.add_argument("--title")
+    ap.add_argument("--lib", action="append", default=[],
+                    help="map only this lean_lib (repeat; all of them when not given)")
     ap.add_argument("--clusters", type=int, default=28)
     a = ap.parse_args()
     root = a.project.resolve()
+    libs = lake_libraries(root, a.lib)
     if a.decls:
         path = a.decls
     else:
         path = a.keep_decls or Path(tempfile.mkstemp(suffix=".jsonl")[1])
-        run_probe(root, lake_libraries(root), path)
+        run_probe(root, libs, path)
     decls = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    data = build(root, decls, a.headline, a.title, a.clusters)
+    data = build(root, libs, decls, a.headline, a.title, a.clusters)
     text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if a.data:
         a.data.write_text(text)

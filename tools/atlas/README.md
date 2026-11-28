@@ -13,7 +13,9 @@ python3 tools/atlas/atlas.py --out atlas.html \
 
 `atlas.html` is one self-contained page (it loads the drawing library and its fonts from a
 CDN). The first `--headline` is starred; with none, the theorems nothing uses that rest on the
-most are taken.
+most are taken. `--lib NAME` (repeatable) maps only those libraries of the
+lakefile; `--project DIR` maps another Lake project, which is how the papers built on this
+library get their maps from this copy of the tool.
 
 The `Atlas` workflow (`.github/workflows/atlas.yml`) runs the same command after CI has passed
 on `master` and publishes the page with GitHub Pages at
