@@ -324,16 +324,21 @@ def distances(n: int, uses: list[list[int]], sources: list[int]) -> list[int]:
 ROOT_STEP, CHAIN_STEP, BRANCH_STEP, BRANCH_GROW, CONE_MAX = 0.42, 0.55, 0.75, 0.5, 1.3
 # How much of the circle a cluster's trees fan over (1 is all of it): less makes a comet.
 FAN = 0.5
-# How far apart clusters stand, and the pull to the middle: more down the page than across it,
+# Two arrangements of the same bursts. Together: clusters that use one another are drawn close,
+# and their outer branches cross. Apart: every cluster has room, for finding one's way. Each is
+# (how far apart clusters stand, the pull to the middle across and down the page, the pull
+# between clusters that use one another); the pull to the middle is stronger down the page,
 # since most screens are wider than tall.
-SPREAD, GRAVITY_X, GRAVITY_Y, PULL = 1.5, 0.0025, 0.0045, 0.006
+TOGETHER = (1.3, 0.003, 0.0055, 0.02)
+APART = (1.5, 0.0025, 0.0045, 0.006)
 
 
 def layout(nodes, uses, users, cluster, n_clusters, height):
     """Each cluster is a burst. A declaration hangs from one declaration of its cluster that
     uses it (the most immediate one); those nothing in the cluster uses make the cluster's
-    head, and what they rest on fans out from them to one side, a chain in a line. Clusters
-    stand apart, those that use one another nearer, each turned to point away from the middle."""
+    head, and what they rest on fans out from them to one side, a chain in a line. The bursts
+    are placed twice, together and apart; a burst keeps its shape and its turn in both, so
+    that going from one to the other only moves it."""
     n = len(nodes)
     name = [d["name"] for d in nodes]
     parent = [-1] * n
@@ -399,44 +404,53 @@ def layout(nodes, uses, users, cluster, n_clusters, height):
         for w in uses[v]:
             if cluster[v] != cluster[w]:
                 weight[tuple(sorted((cluster[v], cluster[w])))] += 1
-    cx = [0.0] * n_clusters
-    cy = [0.0] * n_clusters
-    scale = sum(radius) / max(1, n_clusters)
-    for c in range(n_clusters):   # clusters come largest first
-        r = 1.9 * scale * math.sqrt(c)
-        cx[c], cy[c] = r * math.cos(c * golden), r * math.sin(c * golden)
     top = max(weight.values(), default=1)
-    for step in range(700):
-        cool = 1 - step / 700
-        fx = [0.0] * n_clusters
-        fy = [0.0] * n_clusters
-        for (a, b), wt in weight.items():
-            dx, dy = cx[b] - cx[a], cy[b] - cy[a]
-            d = math.hypot(dx, dy) or 1e-9
-            pull = PULL * (wt / top) ** 0.5 * max(0.0, d - SPREAD * (radius[a] + radius[b]))
-            fx[a] += pull * dx / d; fy[a] += pull * dy / d
-            fx[b] -= pull * dx / d; fy[b] -= pull * dy / d
-        for a in range(n_clusters):
-            fx[a] -= GRAVITY_X * cx[a]
-            fy[a] -= GRAVITY_Y * cy[a]
-            for b in range(a + 1, n_clusters):
+
+    def settle(cx, cy, steps, spread, gravity_x, gravity_y, pull_by):
+        cx, cy = list(cx), list(cy)
+        for step in range(steps):
+            cool = 1 - step / steps
+            fx = [0.0] * n_clusters
+            fy = [0.0] * n_clusters
+            for (a, b), wt in weight.items():
                 dx, dy = cx[b] - cx[a], cy[b] - cy[a]
                 d = math.hypot(dx, dy) or 1e-9
-                gap = SPREAD * (radius[a] + radius[b]) - d
-                if gap > 0:
-                    push = 0.5 * gap
-                    fx[a] -= push * dx / d; fy[a] -= push * dy / d
-                    fx[b] += push * dx / d; fy[b] += push * dy / d
-        for c in range(n_clusters):
-            cx[c] += fx[c] * (0.35 + 0.65 * cool)
-            cy[c] += fy[c] * (0.35 + 0.65 * cool)
+                pull = pull_by * (wt / top) ** 0.5 * max(0.0, d - spread * (radius[a] + radius[b]))
+                fx[a] += pull * dx / d; fy[a] += pull * dy / d
+                fx[b] -= pull * dx / d; fy[b] -= pull * dy / d
+            for a in range(n_clusters):
+                fx[a] -= gravity_x * cx[a]
+                fy[a] -= gravity_y * cy[a]
+                for b in range(a + 1, n_clusters):
+                    dx, dy = cx[b] - cx[a], cy[b] - cy[a]
+                    d = math.hypot(dx, dy) or 1e-9
+                    gap = spread * (radius[a] + radius[b]) - d
+                    if gap > 0:
+                        push = 0.5 * gap
+                        fx[a] -= push * dx / d; fy[a] -= push * dy / d
+                        fx[b] += push * dx / d; fy[b] += push * dy / d
+            for c in range(n_clusters):
+                cx[c] += fx[c] * (0.35 + 0.65 * cool)
+                cy[c] += fy[c] * (0.35 + 0.65 * cool)
+        return cx, cy
+
+    scale = sum(radius) / max(1, n_clusters)
+    start = [1.9 * scale * math.sqrt(c) for c in range(n_clusters)]   # clusters come largest first
+    near = settle([r * math.cos(c * golden) for c, r in enumerate(start)],
+                  [r * math.sin(c * golden) for c, r in enumerate(start)], 700, *TOGETHER)
+    # Apart starts from together, pushed outwards, so that the clusters keep their neighbours.
+    far = settle([1.35 * v for v in near[0]], [1.35 * v for v in near[1]], 500, *APART)
     # Turn each cluster to point away from the middle of the map, with a lean of its own.
+    x2 = [0.0] * n
+    y2 = [0.0] * n
     for c, ms in enumerate(members):
-        turn = math.atan2(cy[c], cx[c]) + (unit(str(c), "lean") - 0.5) * 1.5
+        turn = math.atan2(near[1][c], near[0][c]) + (unit(str(c), "lean") - 0.5) * 1.5
         cos, sin = math.cos(turn), math.sin(turn)
         for v in ms:
-            x[v], y[v] = cx[c] + x[v] * cos - y[v] * sin, cy[c] + x[v] * sin + y[v] * cos
-    return x, y, cx, cy, radius, parent
+            rx, ry = x[v] * cos - y[v] * sin, x[v] * sin + y[v] * cos
+            x[v], y[v] = near[0][c] + rx, near[1][c] + ry
+            x2[v], y2[v] = far[0][c] + rx, far[1][c] + ry
+    return (x, y), (x2, y2), near, far, radius, parent
 
 
 # ---------------------------------------------------------------------------------------------
@@ -521,7 +535,8 @@ def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
             break
         chain.append(max(nxt, key=lambda w: (height[w], names[w])))
 
-    x, y, cx, cy, radius, parent = layout(nodes, uses, users, cluster, len(labels), height)
+    (x, y), (x2, y2), near, far, radius, parent = layout(nodes, uses, users, cluster, len(labels),
+                                                         height)
 
     src_of = {}
     for d in nodes:
@@ -551,7 +566,9 @@ def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
         "headline": heads, "star": star, "chain": chain,
         "kinds": kinds, "modules": modules, "sources": [src_of[m] for m in modules],
         "clusters": [{"label": labels[c], "size": sizes[c], "used": used_in[c],
-                      "lx": round(cx[c], 2), "ly": round(cy[c], 2), "r": round(radius[c], 2)}
+                      "lx": round(near[0][c], 2), "ly": round(near[1][c], 2),
+                      "lx2": round(far[0][c], 2), "ly2": round(far[1][c], 2),
+                      "r": round(radius[c], 2)}
                      for c in range(len(labels))],
         "palette": {"light": palette(labels, False), "dark": palette(labels, True)},
         "name": shown,
@@ -561,6 +578,7 @@ def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
         "line": [d["line"] for d in nodes], "end": [d["end_line"] for d in nodes],
         "cluster": cluster,
         "x": [round(v, 2) for v in x], "y": [round(v, 2) for v in y],
+        "x2": [round(v, 2) for v in x2], "y2": [round(v, 2) for v in y2],
         "height": height, "dist": dist, "needs": needs, "breaks": breaks,
         "external": [d["statement_external"] + d["value_external"] for d in nodes],
         "sorry": [i for i, d in enumerate(nodes) if d["sorry"]],

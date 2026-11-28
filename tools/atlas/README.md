@@ -51,10 +51,14 @@ Declarations that use one another count as one step.
 
 **Positions.** Each cluster is a burst. A declaration hangs from the declaration of its cluster
 that uses it most immediately; the declarations nothing in the cluster uses make the cluster's
-head, and what they rest on fans out from them to one side, a chain in a line. Clusters stand
-apart, those that use one another nearer, each turned to point away from the middle of the map.
-The only randomness is a hash of each declaration's name, so a declaration keeps its place from
-one build to the next unless its neighbourhood changes.
+head, and what they rest on fans out from them to one side, a chain in a line, the whole turned
+to point away from the middle of the map. The bursts are placed twice. *Together*, the normal
+view, draws clusters that use one another close, with their outer branches crossing: it is the
+picture. *Apart* gives every cluster room, for finding one's way; it starts from the first
+arrangement pushed outwards, so each cluster keeps its neighbours, its shape and its turn, and
+going from one view to the other only moves it. The only randomness is a hash of each
+declaration's name, so a declaration keeps its place from one build to the next unless its
+neighbourhood changes.
 
 ## The look
 
@@ -66,12 +70,15 @@ over the map, placed in order of importance: the starred theorem, then clusters 
 once the reader has zoomed in, the names of the declarations in view. The title has no frame;
 search, the colourings and the list of clusters open from the row of tools under it.
 
+- `E`, or the arrows button, spreads the clusters apart and brings them back. The bursts, the
+  labels and the view move together; the faint threads between clusters fade out for the move
+  and back in after it, since there are too many to move every frame.
 - `P`, or the frame button, shows only the map with a caption; `Esc` brings the tools back.
   `/` opens the search.
-- `?present` in the address opens the page that way, `?present=bare` without the caption, and
-  `?theme=light` in the light variant.
+- `?present` in the address opens the page that way, `?present=bare` without the caption,
+  `?view=apart` with the clusters spread, and `?theme=light` in the light variant.
 - `node tools/atlas/poster.cjs atlas.html poster.png` saves that view as a 3200 × 1800 image
-  (`--width`, `--height`, `--scale`, `--theme light`, `--bare`).
+  (`--width`, `--height`, `--scale`, `--theme light`, `--bare`, `--apart`).
 
 ## What it does not say
 

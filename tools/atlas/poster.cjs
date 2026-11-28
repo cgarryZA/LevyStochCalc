@@ -2,10 +2,10 @@
 // A still image of the atlas, for a paper, a talk or a web page.
 //
 //   node tools/atlas/poster.cjs atlas.html poster.png [--width 1600] [--height 900] [--scale 2]
-//                                                     [--theme dark|light] [--bare]
+//                                                     [--theme dark|light] [--bare] [--apart]
 //
 // It opens the page in its presentation view (the map and a caption; `--bare` leaves the
-// caption out) in headless Chromium and saves what it shows. It needs Playwright
+// caption out; `--apart` spreads the clusters) in headless Chromium and saves what it shows. It needs Playwright
 // (`npm install playwright`). The first argument may be a file or an address.
 const { chromium } = require("playwright");
 const { resolve } = require("node:path");
@@ -17,15 +17,17 @@ const flag = (name, fallback) => {
 };
 const bareAt = args.indexOf("--bare");
 if (bareAt >= 0) args.splice(bareAt, 1);
+const apartAt = args.indexOf("--apart");
+if (apartAt >= 0) args.splice(apartAt, 1);
 const width = +flag("width", 1600), height = +flag("height", 900), scale = +flag("scale", 2);
 const theme = flag("theme", "dark");
 const [page, out] = args;
 if (!page || !out) {
-  console.error("usage: poster.cjs PAGE OUT.png [--width N] [--height N] [--scale N] [--theme dark|light] [--bare]");
+  console.error("usage: poster.cjs PAGE OUT.png [--width N] [--height N] [--scale N] [--theme dark|light] [--bare] [--apart]");
   process.exit(2);
 }
 const address = (/^https?:/.test(page) ? page : "file://" + resolve(page))
-  + `?present${bareAt >= 0 ? "=bare" : ""}&theme=${theme}`;
+  + `?present${bareAt >= 0 ? "=bare" : ""}&theme=${theme}${apartAt >= 0 ? "&view=apart" : ""}`;
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

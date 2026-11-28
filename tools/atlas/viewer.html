@@ -52,6 +52,7 @@ h1 { font: 400 23px/1.14 var(--serif); margin: 0; letter-spacing: -.005em; text-
 .tool { width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--ink-3);
   cursor: pointer; display: grid; place-items: center; }
 .tool:hover, .tool[aria-expanded="true"] { color: var(--ink); background: var(--wash); }
+.tool[aria-pressed="true"] { color: var(--gold); background: var(--gold-soft); }
 .pop { margin-top: 8px; background: var(--glass); border: 1px solid var(--line); border-radius: 8px;
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--shadow); padding: 14px 15px;
   max-height: calc(100vh - 200px); overflow-y: auto; }
@@ -181,6 +182,8 @@ body.bare #caption, body.bare #leave { display: none; }
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4.5h7M12.5 4.5H14M2 11.5h1.5M7 11.5h7"/><circle cx="10.8" cy="4.5" r="1.7"/><circle cx="5.2" cy="11.5" r="1.7"/></svg></button>
       <button class="tool" type="button" data-pop="p-clusters" aria-expanded="false" aria-label="Clusters" title="Clusters">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.5" cy="4" r="1.5"/><circle cx="3.5" cy="8" r="1.5"/><circle cx="3.5" cy="12" r="1.5"/><path d="M7 3.4h7v1.2H7zM7 7.4h7v1.2H7zM7 11.4h7v1.2H7z"/></svg></button>
+      <button class="tool" type="button" id="apart" aria-pressed="false" aria-label="Spread the clusters apart" title="Spread the clusters apart ( E )">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 2.5 2.5M2.5 5.2V2.5h2.7M10 6l3.5-3.5M10.8 2.5h2.7v2.7M6 10l-3.5 3.5M2.5 10.8v2.7h2.7M10 10l3.5 3.5M13.5 10.8v2.7h-2.7"/></svg></button>
       <button class="tool" type="button" id="present" aria-label="Show only the map" title="Show only the map ( P )">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
       <button class="tool" type="button" id="theme" aria-label="Switch between dark and light" title="Dark or light">
@@ -273,7 +276,8 @@ function reach(start, adj) {
 }
 
 // ---- state -------------------------------------------------------------------------------
-const S = { mode: "cluster", labels: true, edges: true, unused: false, chain: false, sel: -1, act: null, focus: -1 };
+const S = { mode: "cluster", labels: true, edges: true, unused: false, chain: false, sel: -1, act: null, focus: -1,
+            apart: query.get("view") === "apart" };
 let HL = null;      // { nodes: Set, edges: [[a, b]] } while something is highlighted
 
 const RAMPS = {
@@ -313,7 +317,19 @@ const rgba = (c, a) => [c[0], c[1], c[2], Math.round(a)];
 const radius = (i) => 0.085 + 0.032 * Math.sqrt(Math.min(users[i].length, 140)) + (isHead.has(i) ? 0.1 : 0);
 
 // ---- the map -----------------------------------------------------------------------------
-const pos = (i) => [D.x[i], D.y[i]];
+// The bursts have two arrangements: together (the picture) and apart (for finding one's way).
+// `mixT` is where the map is between them: 0 together, 1 apart. `pos` is where a declaration
+// is drawn now, `goal` where it is going.
+let mixT = S.apart ? 1 : 0;
+const lerp = (a, b, f) => a + (b - a) * f;
+const pos = (i) => [lerp(D.x[i], D.x2[i], mixT), lerp(D.y[i], D.y2[i], mixT)];
+const goal = (i) => (S.apart ? [D.x2[i], D.y2[i]] : [D.x[i], D.y[i]]);
+// The faint threads between clusters are too many to move every frame. While the bursts move
+// they fade out, are redrawn once for the arrangement the map is going to, and fade back in.
+let webAt = S.apart ? 1 : 0, webShown = 1;
+const webEnd = (i) => (webAt ? [D.x2[i], D.y2[i]] : [D.x[i], D.y[i]]);
+const ease = (p) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2);
+const MOVE_MS = 1300;
 const allIds = Array.from({ length: N }, (_, i) => i);
 const treeEdges = [], webEdges = [];
 for (let i = 0; i < N; i++) {
@@ -323,7 +339,7 @@ for (let i = 0; i < N; i++) {
 // A long thread, or one of the hundreds that end at a much-used declaration, is drawn fainter:
 // otherwise the hubs become searchlights.
 const webFade = webEdges.map(([i, j]) =>
-  Math.min(1, 9 / (Math.hypot(D.x[i] - D.x[j], D.y[i] - D.y[j]) + 3)) / (1 + 0.12 * Math.sqrt(users[j].length)));
+  Math.min(1, 9 / (Math.hypot(D.x2[i] - D.x2[j], D.y2[i] - D.y2[j]) + 3)) / (1 + 0.12 * Math.sqrt(users[j].length)));
 // Light adds up where points and threads overlap, which is what makes a dense region glow.
 const GLOW = { blendColorOperation: "add", blendColorSrcFactor: "src-alpha", blendColorDstFactor: "one",
                blendAlphaOperation: "add", blendAlphaSrcFactor: "one", blendAlphaDstFactor: "one", depthCompare: "always" };
@@ -331,13 +347,14 @@ const FLAT = { depthCompare: "always" };
 const starIcon = () => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 5l7.6 17.6 19.1 1.8-14.4 12.7 4.2 18.7L32 46.1 15.5 55.8l4.2-18.7L5.3 24.4l19.1-1.8z" fill="${T.gold}"/></svg>`);
 
-function bounds() {
+function bounds(xs, ys) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < N; i++) { if (D.x[i] < x0) x0 = D.x[i]; if (D.x[i] > x1) x1 = D.x[i]; if (D.y[i] < y0) y0 = D.y[i]; if (D.y[i] > y1) y1 = D.y[i]; }
+  for (let i = 0; i < N; i++) { if (xs[i] < x0) x0 = xs[i]; if (xs[i] > x1) x1 = xs[i]; if (ys[i] < y0) y0 = ys[i]; if (ys[i] > y1) y1 = ys[i]; }
   return [x0, x1, y0, y1];
 }
-const B = bounds();
+const BOUNDS = [bounds(D.x, D.y), bounds(D.x2, D.y2)];
 function fit() {
+  const B = BOUNDS[S.apart ? 1 : 0];
   const el = $("map"), w = el.clientWidth, h = el.clientHeight, wide = w > 820;
   const show = document.body.classList.contains("present");
   const padL = show ? 40 : wide ? 60 : 12, padR = show ? 40 : wide ? (S.sel >= 0 ? 380 : 40) : 12;
@@ -360,31 +377,41 @@ function placeLabels() {
   const free = (x, y, w, h) => !placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 8 && Math.abs(p.y - y) < (p.h + h) / 2 + 5);
   if (!S.labels) return out;
   {
-    const i = D.star, w = 7.4 * last[i].length + 8, x = D.x[i] * s + 13 + w / 2, y = D.y[i] * s;
+    // No label goes under the title, the open card or the caption.
+    const el = $("map"), W = el.clientWidth, H = el.clientHeight, ox = view.target[0] * s - W / 2, oy = view.target[1] * s - H / 2;
+    const keep = (left, top, w, h) => placed.push({ x: ox + left + w / 2, y: oy + top + h / 2, w, h });
+    if (document.body.classList.contains("present")) { if (!document.body.classList.contains("bare")) keep(20, H - 80, 560, 70); }
+    else if (W > 820) {
+      keep(16, 10, 290, 150);
+      if (S.sel >= 0) keep(W - 372, 12, 360, Math.min(H - 24, $("detail").offsetHeight + 20));
+    } else keep(0, 0, W, 120);
+  }
+  {
+    const i = D.star, [px, py] = goal(i), w = 7.4 * last[i].length + 8, x = px * s + 13 + w / 2, y = py * s;
     placed.push({ x, y, w, h: 16 });
-    out.push({ key: "s" + i, kind: "l-star", text: last[i], x: D.x[i], y: D.y[i], dx: 13 });
+    out.push({ key: "s" + i, kind: "l-star", text: last[i], node: i, dx: 13 });
   }
   const most = Math.round(10 + 10 * depthIn());
   let shown = 0;
   D.clusters.forEach((c, k) => {
     if (S.focus >= 0 ? k !== S.focus : shown >= most) return;
-    const below = c.ly + 0.7 * c.r, w = 6.9 * c.label.length + 6, x = c.lx * s, y = below * s;
+    const w = 6.9 * c.label.length + 6, x = (S.apart ? c.lx2 : c.lx) * s, y = ((S.apart ? c.ly2 : c.ly) + 0.7 * c.r) * s;
     if (!free(x, y, w, 11)) return;
     placed.push({ x, y, w, h: 11 }); shown++;
-    out.push({ key: "c" + k, kind: "l-cluster", text: c.label, x: c.lx, y: below, dx: null,
+    out.push({ key: "c" + k, kind: "l-cluster", text: c.label, cluster: c, dx: null,
                color: `rgb(${mix(T.pal[k], T.ink, T.dark ? 0.5 : 0.3)})` });
   });
   if (depthIn() < 2) return out;
   const el = $("map"), hw = el.clientWidth / 2 / s, hh = el.clientHeight / 2 / s, [cx, cy] = view.target, seen = [];
-  for (let i = 0; i < N; i++) if (i !== D.star && Math.abs(D.x[i] - cx) < hw && Math.abs(D.y[i] - cy) < hh) seen.push(i);
+  for (let i = 0; i < N; i++) { const q = goal(i); if (i !== D.star && Math.abs(q[0] - cx) < hw && Math.abs(q[1] - cy) < hh) seen.push(i); }
   seen.sort((a, b) => (HL ? HL.nodes.has(b) - HL.nodes.has(a) : 0) || isHead.has(b) - isHead.has(a) || users[b].length - users[a].length || a - b);
   let names = 0;
   for (const i of seen) {
     if (names >= 70) break;
-    const w = 5.8 * last[i].length + 4, x = D.x[i] * s + 9 + w / 2, y = D.y[i] * s;
+    const q = goal(i), w = 5.8 * last[i].length + 4, x = q[0] * s + 9 + w / 2, y = q[1] * s;
     if (!free(x, y, w, 12)) continue;
     placed.push({ x, y, w, h: 12 }); names++;
-    out.push({ key: "n" + i, kind: "l-name", text: last[i], x: D.x[i], y: D.y[i], dx: 9 });
+    out.push({ key: "n" + i, kind: "l-name", text: last[i], node: i, dx: 9 });
   }
   return out;
 }
@@ -392,7 +419,7 @@ function placeLabels() {
 // every change of view.
 let labelSet = [], labelKey = "";
 function setLabels() {
-  const L = placeLabels(), key = L.map((l) => l.key).join() + T.name, box = $("labels");
+  const L = placeLabels(), key = L.map((l) => l.key).join() + T.name + S.apart, box = $("labels");
   if (key !== labelKey) {
     labelKey = key; labelSet = L;
     box.innerHTML = L.map((l) => `<span class="${l.kind}"${l.color ? ` style="color:${l.color}"` : ""}>${esc(l.text)}</span>`).join("");
@@ -400,7 +427,10 @@ function setLabels() {
   box.classList.toggle("quiet", !!HL);
   const s = 2 ** view.zoom, w = box.clientWidth / 2, h = box.clientHeight / 2, [cx, cy] = view.target;
   [...box.children].forEach((el, k) => {
-    const l = labelSet[k], x = (l.x - cx) * s + w, y = (l.y - cy) * s + h;
+    const l = labelSet[k], c = l.cluster;
+    const wx = c ? lerp(c.lx, c.lx2, mixT) : lerp(D.x[l.node], D.x2[l.node], mixT);
+    const wy = c ? lerp(c.ly, c.ly2, mixT) + 0.7 * c.r : lerp(D.y[l.node], D.y2[l.node], mixT);
+    const x = (wx - cx) * s + w, y = (wy - cy) * s + h;
     el.style.transform = l.dx === null ? `translate(calc(${x.toFixed(1)}px - 50%), calc(${y.toFixed(1)}px - 50%))`
                                        : `translate(${(x + l.dx).toFixed(1)}px, calc(${y.toFixed(1)}px - 50%))`;
   });
@@ -409,46 +439,50 @@ let zoomStep = 0;
 
 function layers() {
   const blend = T.dark ? GLOW : FLAT, out = [];
+  const here = [mixT];
   const zin = depthIn(), lit = T.dark ? 1 : 0.8;
   zoomStep = Math.round(zin * 2);
   // Every other use, barely there: it is what ties the clusters together.
   if (S.edges && !HL) out.push(new deck.LineLayer({
-    id: "web", data: webEdges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
-    getColor: (e, { index }) => rgba(baseColor(e[0]), (T.dark ? 34 : 40) * webFade[index] * presence(e[0]) * presence(e[1])),
-    getWidth: 0.6, widthUnits: "pixels", parameters: blend,
-    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused] } }));
+    id: "web", data: webEdges, getSourcePosition: (e) => webEnd(e[0]), getTargetPosition: (e) => webEnd(e[1]),
+    getColor: (e, { index }) => rgba(baseColor(e[0]),
+      (webAt ? (T.dark ? 34 : 40) * webFade[index] : (T.dark ? 9 : 12)) * presence(e[0]) * presence(e[1])),
+    getWidth: 0.6, widthUnits: "pixels", parameters: blend, opacity: webShown, visible: webShown > 0,
+    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, webAt], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
   // Each declaration's thread to the one it hangs from: these draw the bursts.
   if (!HL) out.push(new deck.LineLayer({
     id: "tree", data: treeEdges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[0]), (T.dark ? 58 : 70) * presence(e[0])),
     getWidth: 0.7, widthUnits: "pixels", parameters: blend,
-    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused] } }));
+    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused], getSourcePosition: here, getTargetPosition: here } }));
   if (HL && HL.edges.length) out.push(new deck.LineLayer({
     id: "hl-edges", data: HL.edges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[1]), HL.edges.length > 1500 ? 70 : 150),
     getWidth: HL.thick ? 1.6 : 0.8, widthUnits: "pixels", parameters: blend,
-    updateTriggers: { getColor: [S.mode, T.name, HL] } }));
+    updateTriggers: { getColor: [S.mode, T.name, HL], getSourcePosition: here, getTargetPosition: here } }));
   // A soft halo under each point, in the dark.
   if (T.dark) out.push(new deck.ScatterplotLayer({
     id: "halo", data: allIds, getPosition: pos, getRadius: (i) => radius(i) * 3.4, radiusUnits: "common",
     radiusMinPixels: 1.6, radiusMaxPixels: 9 + 1.5 * zin, stroked: false, parameters: GLOW,
     getFillColor: (i) => rgba(baseColor(i), 15 * presence(i) / (1 + 0.35 * zin)),
-    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused, zoomStep] } }));
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused, zoomStep], getPosition: here } }));
   out.push(new deck.ScatterplotLayer({
     id: "nodes", data: allIds, pickable: true, getPosition: pos, getRadius: radius, radiusUnits: "common",
     radiusMinPixels: 0.55, radiusMaxPixels: Math.min(7, 2.6 + 1.3 * zin), stroked: false, parameters: blend,
     getFillColor: (i) => rgba(baseColor(i), 165 * lit * Math.max(presence(i), 0.14)),
-    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused] } }));
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused], getPosition: here } }));
   if (S.sel >= 0) out.push(new deck.ScatterplotLayer({
     id: "sel", data: [S.sel], getPosition: pos, getRadius: (i) => radius(i), radiusUnits: "common", radiusMinPixels: 6,
-    filled: false, stroked: true, getLineColor: [...T.ink, 220], lineWidthUnits: "pixels", getLineWidth: 1, parameters: FLAT }));
+    filled: false, stroked: true, getLineColor: [...T.ink, 220], lineWidthUnits: "pixels", getLineWidth: 1, parameters: FLAT,
+    updateTriggers: { getPosition: here } }));
   if (T.dark) out.push(new deck.ScatterplotLayer({
     id: "star-glow", data: D.headline, getPosition: pos, getRadius: (i) => (i === D.star ? 13 : 8), radiusUnits: "pixels",
-    getFillColor: [...hex(T.gold), 26], stroked: false, parameters: GLOW }));
+    getFillColor: [...hex(T.gold), 26], stroked: false, parameters: GLOW, updateTriggers: { getPosition: here } }));
   out.push(new deck.IconLayer({
     id: "stars", data: D.headline, getPosition: pos, iconAtlas: starIcon(),
     iconMapping: { star: { x: 0, y: 0, width: 64, height: 64, anchorY: 32 } }, getIcon: () => "star",
-    getSize: (i) => (i === D.star ? 16 : 10), sizeUnits: "pixels", pickable: true, parameters: FLAT }));
+    getSize: (i) => (i === D.star ? 16 : 10), sizeUnits: "pixels", pickable: true, parameters: FLAT,
+    updateTriggers: { getPosition: here } }));
   return out;
 }
 function draw() { if (deckgl) { deckgl.setProps({ layers: layers() }); setLabels(); } }
@@ -465,15 +499,58 @@ function hover(info) {
   tip.style.left = Math.min(info.x + 14, $("app").clientWidth - 330) + "px";
   tip.style.top = info.y + 14 + "px";
 }
+// Every movement the page makes of the view goes through here, a frame at a time, so that the
+// labels (and, between the two arrangements, their places) move with the map.
+let anim = 0;
+function glide(to, mix, ms) {
+  const from = { x: view.target[0], y: view.target[1], zoom: view.zoom, mix: mixT }, t0 = performance.now();
+  cancelAnimationFrame(anim);
+  const step = () => {
+    const p = ms > 0 ? Math.min(1, (performance.now() - t0) / ms) : 1, e = ease(p);
+    if (from.mix !== mix) {
+      if (p >= 0.3) webAt = mix;
+      webShown = p < 0.3 ? 1 - p / 0.3 : p < 0.7 ? 0 : (p - 0.7) / 0.3;
+    }
+    view = { target: [lerp(from.x, to.target[0], e), lerp(from.y, to.target[1], e), 0], zoom: lerp(from.zoom, to.zoom, e),
+             minZoom: Math.min(to.minZoom, from.zoom), maxZoom: to.maxZoom };
+    mixT = lerp(from.mix, mix, e);
+    deckgl.setProps({ initialViewState: view });
+    if (from.mix !== mix || Math.round(depthIn() * 2) !== zoomStep) draw(); else setLabels();
+    if (p < 1) anim = requestAnimationFrame(step);
+    else { anim = 0; view = { ...view, minZoom: to.minZoom }; deckgl.setProps({ initialViewState: view }); draw(); }
+  };
+  anim = requestAnimationFrame(step);
+}
+// A move the reader interrupts ends where it was going.
+function settle() {
+  const at = S.apart ? 1 : 0;
+  if (mixT === at && webAt === at && webShown === 1) return;
+  mixT = webAt = at; webShown = 1; draw();
+}
+const span = () => ({ minZoom: baseZoom - 1.2, maxZoom: baseZoom + 7.5 });
 function flyTo(i) {
   moved = true;
-  view = { ...view, target: [D.x[i], D.y[i], 0], zoom: Math.max(view.zoom, baseZoom + 3), transitionDuration: still() ? 0 : 800 };
-  deckgl.setProps({ initialViewState: view });
+  const q = goal(i);
+  glide({ target: [q[0], q[1], 0], zoom: Math.max(view.zoom, baseZoom + 3), ...span() }, S.apart ? 1 : 0, still() ? 0 : 800);
 }
 function refit() {
-  view = { ...fit(), transitionDuration: still() ? 0 : 450 };
-  baseZoom = view.zoom;
-  deckgl.setProps({ initialViewState: view });
+  const f = fit();
+  baseZoom = f.zoom;
+  glide(f, S.apart ? 1 : 0, still() ? 0 : 450);
+}
+// Together or apart: the points, the threads, the labels and the view all move on one clock. A chosen declaration stays in the middle, at the closeness it had.
+function setApart(on) {
+  if (S.apart === on) return;
+  const closeness = view.zoom - baseZoom;
+  S.apart = on;
+  const b = $("apart"), say = on ? "Bring the clusters together" : "Spread the clusters apart";
+  b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", say); b.title = say + " ( E )";
+  const f = fit();
+  baseZoom = f.zoom;
+  const to = S.sel >= 0 && moved ? { ...f, target: [...goal(S.sel), 0], zoom: f.zoom + closeness } : f;
+  if (!(S.sel >= 0 && moved)) moved = false;
+  draw();
+  glide(to, on ? 1 : 0, still() ? 0 : MOVE_MS);
 }
 
 // ---- the chosen declaration -------------------------------------------------------------------
@@ -617,6 +694,7 @@ function present(on, bare) {
   if (on) closePops();
   if (deckgl && !moved) refit();
 }
+$("apart").addEventListener("click", () => setApart(!S.apart));
 $("present").addEventListener("click", () => present(true));
 $("leave").addEventListener("click", () => present(false));
 addEventListener("keydown", (e) => {
@@ -627,6 +705,7 @@ addEventListener("keydown", (e) => {
     else closePops();
   } else if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.key === "p" || e.key === "P") present(!document.body.classList.contains("present"));
+    else if (e.key === "e" || e.key === "E") setApart(!S.apart);
     else if (e.key === "/") { closePops("p-search"); $("q").focus(); e.preventDefault(); }
   }
 });
@@ -675,7 +754,10 @@ deckgl = new deck.Deck({
   parent: $("map"), views: new deck.OrthographicView({ flipY: true }), initialViewState: view,
   controller: { dragRotate: false, doubleClickZoom: true, inertia: 250 },
   onViewStateChange: ({ viewState, interactionState }) => {
-    if (interactionState && (interactionState.isDragging || interactionState.isZooming || interactionState.isPanning)) moved = true;
+    if (interactionState && (interactionState.isDragging || interactionState.isZooming || interactionState.isPanning)) {
+      moved = true;
+      if (anim) { cancelAnimationFrame(anim); anim = 0; settle(); }
+    }
     onView(viewState);
   },
   getCursor: ({ isDragging, isHovering }) => (isDragging ? "grabbing" : isHovering ? "pointer" : "grab"),
@@ -684,6 +766,7 @@ deckgl = new deck.Deck({
   layers: layers(),
 });
 $("status").hidden = true;
+if (S.apart) { const b = $("apart"); b.setAttribute("aria-pressed", true); b.setAttribute("aria-label", "Bring the clusters together"); b.title = "Bring the clusters together ( E )"; }
 setLabels();
 addEventListener("resize", () => { if (!moved) refit(); setLabels(); });
 if (query.has("star")) select(D.star);
