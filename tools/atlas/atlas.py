@@ -1,0 +1,634 @@
+#!/usr/bin/env python3
+"""An interactive map of a Lean project: every declaration a point, every use an edge.
+
+    python3 tools/atlas/atlas.py --out atlas.html            # in a built Lake project
+
+It compiles `AtlasProbe.lean` against the project (`lake env lean`), which writes one record per
+declaration: its kind, module, source lines, signature, docstring and the constants its statement
+and its value mention. From those it computes, with the standard library only,
+
+* the graph of the declarations someone wrote (a compiler-generated constant such as
+  `foo._proof_1` or a structure's constructor stands for the declaration it belongs to);
+* clusters, from the module names;
+* for each declaration: what it uses and what uses it, the longest chain beneath it, the shortest
+  chain from a headline theorem, everything it depends on and everything that depends on it;
+* a position for each declaration;
+
+and writes them into `viewer.html` as one self-contained page.
+
+Dependencies are the constants Lean's terms mention. They say nothing about whether a declaration
+states what a paper states.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from collections import Counter, defaultdict, deque
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+GENERATED = re.compile(r"^(_.*|(eq|match|proof|simp|omega|grind)_\d+(_\d+)*)$")
+PRIVATE = re.compile(r"^_private\.(.+?)\.0\.(.+)$")
+FOLDED_KINDS = {"constructor", "projection", "recursor"}
+WORD = re.compile(r"[A-Z]+[0-9]*(?![a-z])|[A-Z][a-z0-9]*|[a-z0-9]+")
+
+
+def unit(name: str, salt: str = "") -> float:
+    """A number in [0, 1) fixed by a name: the layout's only randomness, so that a declaration
+    keeps its place from one build to the next."""
+    h = hashlib.sha256((salt + "\0" + name).encode()).digest()
+    return int.from_bytes(h[:6], "big") / 2 ** 48
+
+
+# ---------------------------------------------------------------------------------------------
+# The project and the probe
+
+
+def lake_libraries(root: Path) -> list[tuple[list[str], str]]:
+    """Each `lean_lib` of `lakefile.toml`: its root modules and its source directory."""
+    text = (root / "lakefile.toml").read_text()
+    libs = []
+    for block in text.split("[[lean_lib]]")[1:]:
+        block = block.split("[[")[0]
+        name = re.search(r'^name\s*=\s*"([^"]+)"', block, re.M).group(1)
+        src = re.search(r'^srcDir\s*=\s*"([^"]+)"', block, re.M)
+        roots = re.search(r"^roots\s*=\s*\[(.*?)\]", block, re.M | re.S)
+        libs.append((re.findall(r'"([^"]+)"', roots.group(1)) if roots else [name],
+                     src.group(1) if src else "."))
+    return libs
+
+
+def run_probe(root: Path, libs, out: Path) -> None:
+    imports = [m for roots, _ in libs for m in roots]
+    with tempfile.TemporaryDirectory() as tmp:
+        probe = Path(tmp) / "AtlasProbe.lean"
+        probe.write_text("".join(f"import {m}\n" for m in imports)
+                         + (HERE / "AtlasProbe.lean").read_text())
+        env = dict(os.environ, ATLAS_OUT=str(out),
+                   ATLAS_ROOTS=",".join(sorted({m.split(".")[0] for m in imports})))
+        subprocess.run(["lake", "env", "lean", str(probe)], cwd=root, env=env, check=True)
+
+
+def git(root: Path, *args: str) -> str:
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True,
+                              check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return ""
+
+
+# ---------------------------------------------------------------------------------------------
+# From constants to the declarations someone wrote
+
+
+def public(name: str) -> str:
+    m = PRIVATE.match(name)
+    return m.group(2) if m else name
+
+
+def is_written(d: dict) -> bool:
+    if d["line"] is None or d["kind"] in FOLDED_KINDS:
+        return False
+    return not any(GENERATED.match(c) for c in public(d["name"]).split("."))
+
+
+def fold(decls: list[dict]):
+    """The written declarations, and for each the written declarations its statement and its
+    value use. A constant that is not written belongs to the nearest written declaration its
+    name extends (`foo._proof_1` to `foo`, `Foo.mk` to `Foo`); one that belongs to none is
+    looked through."""
+    by_name = {d["name"]: d for d in decls}
+    nodes = [d for d in decls if is_written(d)]
+    index = {d["name"]: i for i, d in enumerate(nodes)}
+
+    def owner(name: str):
+        parts = name.split(".")
+        for k in range(len(parts) - 1, 0, -1):
+            i = index.get(".".join(parts[:k]))
+            if i is not None:
+                return i
+        return None
+
+    owners = {d["name"]: owner(d["name"]) for d in decls if d["name"] not in index}
+    memo: dict[str, frozenset] = {}
+
+    def resolve(name: str, stack=()) -> frozenset:
+        if name in index:
+            return frozenset((index[name],))
+        if name in memo:
+            return memo[name]
+        if owners.get(name) is not None:
+            out = frozenset((owners[name],))
+        elif name in stack or name not in by_name:
+            return frozenset()
+        else:
+            d = by_name[name]
+            out = frozenset().union(*(resolve(c, stack + (name,))
+                                      for c in d["statement_uses"] + d["value_uses"]))
+        memo[name] = out
+        return out
+
+    st = [set() for _ in nodes]
+    va = [set() for _ in nodes]
+    for i, d in enumerate(nodes):
+        for c in d["statement_uses"]:
+            st[i] |= resolve(c)
+        for c in d["value_uses"]:
+            va[i] |= resolve(c)
+    for name, i in owners.items():
+        if i is None:
+            continue
+        d = by_name[name]
+        # A structure's fields are part of its statement; a proof's auxiliary lemmas of its proof.
+        target = st if d["kind"] in FOLDED_KINDS else va
+        for c in d["statement_uses"] + d["value_uses"]:
+            target[i] |= resolve(c)
+        nodes[i]["sorry"] = nodes[i]["sorry"] or d["sorry"]
+    for i in range(len(nodes)):
+        st[i].discard(i)
+        va[i] -= st[i] | {i}
+    return nodes, st, va
+
+
+# ---------------------------------------------------------------------------------------------
+# Clusters, from module names
+
+
+def module_words(module: str, strip: str | None) -> list[str]:
+    """A module name as the levels a cluster may be cut at: its path, with the file name
+    split into its words (`Ito.JumpFormulaClosure` gives `Ito`, `Jump`, `Formula`, `Closure`)."""
+    parts = module.split(".")
+    if strip and parts[0] == strip and len(parts) > 1:
+        parts = parts[1:]
+    return parts[:-1] + (WORD.findall(parts[-1]) or [parts[-1]])
+
+
+def clusters_of(nodes: list[dict], strip: str | None, target: int, smallest: int):
+    """About `target` clusters, and each one's key (its levels, with `…` last when it is what
+    a cut left of its parent). Start from the first level and keep cutting the largest cluster
+    at its next level, until there are `target` of them and none holds more than a twelfth of
+    the declarations (or there are a third as many again); what a cut leaves too small to stand
+    stays with its parent."""
+    words = [module_words(d["module"], strip) for d in nodes]
+    groups: dict[tuple, list[int]] = defaultdict(list)
+    for i, w in enumerate(words):
+        groups[tuple(w[:1])].append(i)
+    done: set[tuple] = set()
+    while True:
+        open_ = [k for k in groups if k not in done]
+        if not open_ or len(groups) >= target * 4 // 3:
+            break
+        key = max(open_, key=lambda k: (len(groups[k]), k))
+        if len(groups) >= target and len(groups[key]) * 12 <= len(nodes):
+            break
+        members = groups[key]
+        depth = len(key) if not key or key[-1] != "…" else None
+        if depth is None or len(members) < 2 * smallest:
+            done.add(key)
+            continue
+        parts: dict[tuple, list[int]] = defaultdict(list)
+        for i in members:
+            parts[tuple(words[i][:depth + 1])].append(i)
+        if len(parts) == 1:
+            (only,) = parts
+            if only == key:
+                done.add(key)
+            else:
+                del groups[key]
+                groups[only] = members
+            continue
+        big = {k: v for k, v in parts.items() if len(v) >= smallest and k != key}
+        if not big:
+            done.add(key)
+            continue
+        rest = [i for k, v in parts.items() if k not in big for i in v]
+        del groups[key]
+        groups.update(big)
+        if rest:
+            # What is left keeps the parent's name and is not cut again.
+            groups[key + ("…",)] = rest
+            done.add(key + ("…",))
+    order = sorted(groups, key=lambda k: (-len(groups[k]), k))
+    cluster = [0] * len(nodes)
+    for c, key in enumerate(order):
+        for i in groups[key]:
+            cluster[i] = c
+    return cluster, order
+
+
+# ---------------------------------------------------------------------------------------------
+# The graph
+
+
+def components(n: int, uses: list[list[int]]):
+    """Strongly connected components (Tarjan, iterative), in an order where a component comes
+    after everything it uses."""
+    idx = [-1] * n
+    low = [0] * n
+    on = [False] * n
+    comp = [-1] * n
+    stack, order, counter = [], [], 0
+    for s in range(n):
+        if idx[s] != -1:
+            continue
+        work = [(s, 0)]
+        while work:
+            v, k = work.pop()
+            if k == 0:
+                idx[v] = low[v] = counter
+                counter += 1
+                stack.append(v)
+                on[v] = True
+            if k < len(uses[v]):
+                work.append((v, k + 1))
+                w = uses[v][k]
+                if idx[w] == -1:
+                    work.append((w, 0))
+                elif on[w]:
+                    low[v] = min(low[v], idx[w])
+                continue
+            for w in uses[v]:
+                if comp[w] == -1 and on[w]:
+                    low[v] = min(low[v], low[w])
+            if low[v] == idx[v]:
+                members = []
+                while True:
+                    w = stack.pop()
+                    on[w] = False
+                    comp[w] = len(order)
+                    members.append(w)
+                    if w == v:
+                        break
+                order.append(members)
+    return comp, order
+
+
+def measure(n: int, uses: list[list[int]], users: list[list[int]]):
+    """For each declaration: the longest chain beneath it, how many declarations it depends on
+    and how many depend on it. Declarations that use one another count as one step."""
+    comp, order = components(n, uses)
+    height = [0] * n
+    for c, members in enumerate(order):
+        h = max((height[w] + 1 for v in members for w in uses[v] if comp[w] != c), default=0)
+        for v in members:
+            height[v] = h
+    below = [0] * len(order)   # bit sets over declarations
+    member_bits = [sum(1 << v for v in members) for members in order]
+    for c, members in enumerate(order):
+        bits = 0
+        for v in members:
+            for w in uses[v]:
+                if comp[w] != c:
+                    bits |= below[comp[w]] | member_bits[comp[w]]
+        below[c] = bits
+    above = [0] * len(order)
+    for c in range(len(order) - 1, -1, -1):
+        bits = 0
+        for v in order[c]:
+            for w in users[v]:
+                if comp[w] != c:
+                    bits |= above[comp[w]] | member_bits[comp[w]]
+        above[c] = bits
+    needs = [(below[comp[v]] | member_bits[comp[v]]).bit_count() - 1 for v in range(n)]
+    breaks = [(above[comp[v]] | member_bits[comp[v]]).bit_count() - 1 for v in range(n)]
+    return height, needs, breaks, comp
+
+
+def distances(n: int, uses: list[list[int]], sources: list[int]) -> list[int]:
+    dist = [-1] * n
+    queue = deque()
+    for s in sources:
+        dist[s] = 0
+        queue.append(s)
+    while queue:
+        v = queue.popleft()
+        for w in uses[v]:
+            if dist[w] == -1:
+                dist[w] = dist[v] + 1
+                queue.append(w)
+    return dist
+
+
+# ---------------------------------------------------------------------------------------------
+# Positions
+
+
+ROOT_STEP, CHAIN_STEP, BRANCH_STEP, BRANCH_GROW, CONE_MAX = 0.62, 0.5, 0.7, 0.42, 2.1
+# How far apart clusters stand, and the pull to the middle: more down the page than across
+# it, since most screens are wider than tall.
+SPREAD, GRAVITY_X, GRAVITY_Y = 0.98, 0.006, 0.011
+
+
+def layout(nodes, uses, users, cluster, n_clusters, height):
+    """Each cluster is a burst. A declaration hangs from one declaration of its cluster that
+    uses it (the most immediate one); those nothing in the cluster uses sit around the
+    cluster's centre, and what they rest on fans outwards from them, a chain in a straight
+    line. Clusters that use one another lie near one another."""
+    n = len(nodes)
+    name = [d["name"] for d in nodes]
+    parent = [-1] * n
+    for v in range(n):
+        same = [u for u in users[v] if cluster[u] == cluster[v] and height[u] > height[v]]
+        if same:
+            parent[v] = min(same, key=lambda u: (height[u], len(users[u]), name[u]))
+    children = [[] for _ in range(n)]
+    for v, p in enumerate(parent):
+        if p != -1:
+            children[p].append(v)
+    # Subtree sizes, leaves first.
+    order = sorted(range(n), key=lambda v: height[v])
+    size = [1] * n
+    for v in order:
+        if parent[v] != -1:
+            size[parent[v]] += size[v]
+    x = [0.0] * n
+    y = [0.0] * n
+    golden = math.pi * (3 - math.sqrt(5))
+    for c in range(n_clusters):
+        roots = sorted((v for v in range(n) if cluster[v] == c and parent[v] == -1),
+                       key=lambda v: (size[v], name[v]))
+        spin = 2 * math.pi * unit(str(c), "spin")
+        stack = []
+        for k, r in enumerate(roots):
+            # The roots fill a disc: single declarations make its core, and the large trees
+            # stand at its rim, where what they rest on has room to fan out.
+            rad = ROOT_STEP * math.sqrt(k + 0.35)
+            ang = spin + k * golden
+            x[r], y[r] = rad * math.cos(ang), rad * math.sin(ang)
+            stack.append((r, ang))
+        while stack:
+            p, direction = stack.pop()
+            kids = sorted(children[p], key=lambda v: (-size[v], name[v]))
+            if not kids:
+                continue
+            k = len(kids)
+            cone = 0.0 if k == 1 else min(CONE_MAX, 0.45 + 0.3 * math.sqrt(k))
+            # The largest subtrees take the middle of the cone, smaller ones alternate outwards.
+            slots = sorted(range(k), key=lambda s: abs(s - (k - 1) / 2))
+            for rank, v in enumerate(kids):
+                s = slots[rank]
+                off = 0.0 if k == 1 else cone * (s / (k - 1) - 0.5)
+                wobble = (unit(name[v], "angle") - 0.5) * (0.5 if k == 1 else 0.5 * cone / k)
+                a = direction + off + wobble
+                reach = CHAIN_STEP if k == 1 else BRANCH_STEP + BRANCH_GROW * math.log1p(size[v])
+                length = reach * (0.75 + 0.5 * unit(name[v], "len"))
+                x[v] = x[p] + length * math.cos(a)
+                y[v] = y[p] + length * math.sin(a)
+                stack.append((v, a))
+    # Each cluster's extent, then where the clusters go.
+    members = [[] for _ in range(n_clusters)]
+    for v in range(n):
+        members[cluster[v]].append(v)
+    radius = []
+    for c in range(n_clusters):
+        rs = sorted(math.hypot(x[v], y[v]) for v in members[c]) or [1.0]
+        radius.append(max(1.5, rs[int(0.8 * (len(rs) - 1))]))
+    weight = Counter()
+    for v in range(n):
+        for w in uses[v]:
+            if cluster[v] != cluster[w]:
+                weight[tuple(sorted((cluster[v], cluster[w])))] += 1
+    cx = [0.0] * n_clusters
+    cy = [0.0] * n_clusters
+    scale = sum(radius) / max(1, n_clusters)
+    for c in range(n_clusters):   # clusters come largest first
+        r = 1.9 * scale * math.sqrt(c)
+        cx[c], cy[c] = r * math.cos(c * golden), r * math.sin(c * golden)
+    top = max(weight.values(), default=1)
+    for step in range(600):
+        cool = 1 - step / 600
+        fx = [0.0] * n_clusters
+        fy = [0.0] * n_clusters
+        for (a, b), wt in weight.items():
+            dx, dy = cx[b] - cx[a], cy[b] - cy[a]
+            d = math.hypot(dx, dy) or 1e-9
+            pull = 0.02 * (wt / top) ** 0.5 * max(0.0, d - (radius[a] + radius[b]))
+            fx[a] += pull * dx / d; fy[a] += pull * dy / d
+            fx[b] -= pull * dx / d; fy[b] -= pull * dy / d
+        for a in range(n_clusters):
+            fx[a] -= GRAVITY_X * cx[a]
+            fy[a] -= GRAVITY_Y * cy[a]
+            for b in range(a + 1, n_clusters):
+                dx, dy = cx[b] - cx[a], cy[b] - cy[a]
+                d = math.hypot(dx, dy) or 1e-9
+                gap = SPREAD * (radius[a] + radius[b]) - d
+                if gap > 0:
+                    push = 0.5 * gap
+                    fx[a] -= push * dx / d; fy[a] -= push * dy / d
+                    fx[b] += push * dx / d; fy[b] += push * dy / d
+        for c in range(n_clusters):
+            cx[c] += fx[c] * (0.35 + 0.65 * cool)
+            cy[c] += fy[c] * (0.35 + 0.65 * cool)
+    for v in range(n):
+        x[v] += cx[cluster[v]]
+        y[v] += cy[cluster[v]]
+    return x, y, cx, cy, radius, parent
+
+
+# ---------------------------------------------------------------------------------------------
+# Colours
+
+
+def oklch(l: float, c: float, h: float) -> str:
+    a, b = c * math.cos(math.radians(h)), c * math.sin(math.radians(h))
+    l_, m_, s_ = l + 0.3963377774 * a + 0.2158037573 * b, l - 0.1055613458 * a - 0.0638541728 * b, \
+        l - 0.0894841775 * a - 1.2914855480 * b
+    l3, m3, s3 = l_ ** 3, m_ ** 3, s_ ** 3
+    rgb = (4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3,
+           -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3,
+           -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3)
+    out = []
+    for u in rgb:
+        u = max(0.0, min(1.0, u))
+        u = 12.92 * u if u <= 0.0031308 else 1.055 * u ** (1 / 2.4) - 0.055
+        out.append(round(255 * max(0.0, min(1.0, u))))
+    return "#%02x%02x%02x" % tuple(out)
+
+
+def palette(k: int, dark: bool) -> list[str]:
+    """`k` colours that stay apart: hues by the golden angle, lightness and chroma in turn."""
+    out = []
+    for i in range(k):
+        hue = (28 + i * 137.508) % 360
+        if dark:
+            out.append(oklch((0.80, 0.72, 0.86)[i % 3], (0.15, 0.17, 0.12)[i % 3], hue))
+        else:
+            out.append(oklch((0.62, 0.52, 0.70)[i % 3], (0.19, 0.17, 0.15)[i % 3], hue))
+    return out
+
+
+# ---------------------------------------------------------------------------------------------
+
+
+def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
+          target: int) -> dict:
+    libs = lake_libraries(root)
+    nodes, st, va = fold(decls)
+    n = len(nodes)
+    uses = [sorted(st[i] | va[i]) for i in range(n)]
+    users = [[] for _ in range(n)]
+    for i, us in enumerate(uses):
+        for j in us:
+            users[j].append(i)
+    main_root = libs[0][0][0].split(".")[0]
+    cluster, labels = labelled_clusters(nodes, main_root, target)
+    height, needs, breaks, comp = measure(n, uses, users)
+
+    names = [d["name"] for d in nodes]
+    shown = [public(nm) for nm in names]
+    heads: list[int] = []
+    for h in headline:
+        found = [i for i, nm in enumerate(shown) if nm == h or nm.endswith("." + h)]
+        if not found:
+            print(f"atlas: no declaration named {h}", file=sys.stderr)
+        heads += [i for i in found if i not in heads][:1]
+    if not heads:
+        # With none named: the theorems nothing uses that rest on the most.
+        tops = [i for i in range(n) if not users[i] and nodes[i]["kind"] == "theorem"]
+        heads = sorted(tops, key=lambda i: (-needs[i], names[i]))[:5]
+    dist = distances(n, uses, heads)
+    star = heads[0]
+    chain = [star]
+    while True:
+        nxt = [w for w in uses[chain[-1]] if comp[w] != comp[chain[-1]]]
+        if not nxt:
+            break
+        chain.append(max(nxt, key=lambda w: (height[w], names[w])))
+
+    x, y, cx, cy, radius, parent = layout(nodes, uses, users, cluster, len(labels), height)
+
+    src_of = {}
+    for d in nodes:
+        m = d["module"]
+        if m not in src_of:
+            rel = m.replace(".", "/") + ".lean"
+            src_of[m] = next((str(Path(s) / rel).lstrip("./") for _, s in libs
+                              if (root / s / rel).exists()), rel)
+    modules = sorted(src_of)
+    mod_index = {m: i for i, m in enumerate(modules)}
+    kinds = sorted({d["kind"] for d in nodes})
+    remote = git(root, "remote", "get-url", "origin")
+    remote = re.sub(r"^git@github\.com:", "https://github.com/", remote)
+    remote = re.sub(r"(\.git)?/?$", "", remote)
+    used = [dist[i] != -1 for i in range(n)]
+    sizes = Counter(cluster)
+    used_in = Counter(c for c, u in zip(cluster, used) if u)
+    return {
+        "schema": "atlas-prototype@1",
+        "title": title or main_root,
+        "project": main_root,
+        "repo": {"url": remote if remote.startswith("https://") else "",
+                 "sha": git(root, "rev-parse", "HEAD")},
+        "counts": {"declarations": n, "dependencies": sum(len(u) for u in uses),
+                   "constants": len(decls), "used": sum(used), "unused": n - sum(used),
+                   "max_height": max(height, default=0), "max_dist": max(dist, default=0)},
+        "headline": heads, "star": star, "chain": chain,
+        "kinds": kinds, "modules": modules, "sources": [src_of[m] for m in modules],
+        "clusters": [{"label": labels[c], "size": sizes[c], "used": used_in[c],
+                      "x": round(cx[c], 2), "y": round(cy[c], 2), "r": round(radius[c], 2)}
+                     for c in range(len(labels))],
+        "palette": {"light": palette(len(labels), False), "dark": palette(len(labels), True)},
+        "name": shown,
+        "private": [1 if nm != names[i] else 0 for i, nm in enumerate(shown)],
+        "kind": [kinds.index(d["kind"]) for d in nodes],
+        "module": [mod_index[d["module"]] for d in nodes],
+        "line": [d["line"] for d in nodes], "end": [d["end_line"] for d in nodes],
+        "cluster": cluster,
+        "x": [round(v, 2) for v in x], "y": [round(v, 2) for v in y],
+        "height": height, "dist": dist, "needs": needs, "breaks": breaks,
+        "external": [d["statement_external"] + d["value_external"] for d in nodes],
+        "sorry": [i for i, d in enumerate(nodes) if d["sorry"]],
+        "tree": parent,
+        "uses": uses,
+        "statement_uses": [sorted(s) for s in st],
+        "sig": [d["sig"] for d in nodes], "doc": [d["doc"] for d in nodes],
+    }
+
+
+def labelled_clusters(nodes, strip, target):
+    """The clusters and a label for each: directories apart, the words of a file name together
+    (`Ito · JumpFormula`)."""
+    smallest = max(12, len(nodes) // 140)
+    dir_levels = []
+    for d in nodes:
+        parts = d["module"].split(".")
+        if strip and parts[0] == strip and len(parts) > 1:
+            parts = parts[1:]
+        dir_levels.append(len(parts) - 1)
+    cluster, keys = clusters_of(nodes, strip, target, smallest)
+    words = [module_words(d["module"], strip) for d in nodes]
+    members = [[] for _ in keys]
+    for i, c in enumerate(cluster):
+        members[c].append(i)
+    labels = []
+    for key, ms in zip(keys, members):
+        rest = key[-1:] == ("…",)
+        levels = list(key[:-1] if rest else key)
+        if not rest:
+            # What the members' names share may say more than the level the cut was made at
+            # (`MarkStep` where the cut was at `Mark`).
+            shared = []
+            for level in zip(*(words[i] for i in ms)):
+                if len(set(level)) != 1:
+                    break
+                shared.append(level[0])
+            levels = shared if len(shared) > len(levels) else levels
+        dirs = min(min(dir_levels[i] for i in ms), len(levels))
+        head, tail = levels[:dirs], "".join(levels[dirs:])
+        if tail and head and tail == head[-1]:
+            tail += "…"     # files of `Ito/` whose names start with `Ito`
+        label = " · ".join(head + ([tail] if tail else [])) or "(top level)"
+        labels.append(label + (" · other" if rest else ""))
+    return cluster, labels
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--project", type=Path, default=Path.cwd(), help="the Lake project")
+    ap.add_argument("--out", type=Path, default=Path("atlas.html"))
+    ap.add_argument("--decls", type=Path, help="reuse a probe result instead of running Lean")
+    ap.add_argument("--keep-decls", type=Path, help="also keep the probe result here")
+    ap.add_argument("--data", type=Path, help="also write the atlas data as JSON")
+    ap.add_argument("--headline", action="append", default=[],
+                    help="a headline theorem (repeat; the first is starred)")
+    ap.add_argument("--title")
+    ap.add_argument("--clusters", type=int, default=28)
+    a = ap.parse_args()
+    root = a.project.resolve()
+    if a.decls:
+        path = a.decls
+    else:
+        path = a.keep_decls or Path(tempfile.mkstemp(suffix=".jsonl")[1])
+        run_probe(root, lake_libraries(root), path)
+    decls = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    data = build(root, decls, a.headline, a.title, a.clusters)
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    if a.data:
+        a.data.write_text(text)
+    page = (HERE / "viewer.html").read_text()
+    marker = "/*ATLAS_DATA*/null"
+    if marker not in page:
+        sys.exit("viewer.html has no data marker")
+    page = page.replace("<title>Lean Atlas</title>", f"<title>{data['project']} Atlas</title>", 1)
+    # `viewer.html` is the page's content; a browser wants a whole document around it.
+    a.out.write_text(
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+        "</head>\n<body>\n" + page.replace(marker, text.replace("</", "<\\/"), 1)
+        + "</body>\n</html>\n")
+    c = data["counts"]
+    print(f"atlas: {c['declarations']} declarations, {c['dependencies']} dependencies, "
+          f"{len(data['clusters'])} clusters, {c['unused']} unused by the headline theorems "
+          f"-> {a.out}")
+
+
+if __name__ == "__main__":
+    main()

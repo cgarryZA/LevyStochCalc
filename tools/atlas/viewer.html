@@ -1,0 +1,613 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Lean Atlas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400&display=swap">
+<style>
+/* One screen: the map fills it, and three cards float over it (controls, clusters, the chosen
+   declaration). On a phone the controls fold into a bar and the declaration is a bottom sheet. */
+:root {
+  --paper: #fbfaf6; --grid: #e9eef3; --grid-strong: #dde5ee;
+  --card: #ffffff; --line: #e3e1da; --ink: #0b1020; --ink-2: #4c5566; --ink-3: #7b8493;
+  --accent: #1f7a3a; --accent-soft: #c9f0bd; --accent-ink: #0f3d1c; --star: #74d13c;
+  --code-bg: #f4f3ee; --dim: #c4cad2; --shadow: 0 1px 2px rgba(11,16,32,.06), 0 8px 28px rgba(11,16,32,.08);
+  --serif: "STIX Two Text", "Iowan Old Style", Georgia, serif;
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #131c2e; --grid: #1a2538; --grid-strong: #223048;
+  --card: #18233a; --line: #2a3852; --ink: #f3f6fb; --ink-2: #b4bfd0; --ink-3: #8491a6;
+  --accent: #8fe36a; --accent-soft: #23482a; --accent-ink: #d9f7cd; --star: #7fdc45;
+  --code-bg: #111a2b; --dim: #3b4658; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #131c2e; --grid: #1a2538; --grid-strong: #223048;
+  --card: #18233a; --line: #2a3852; --ink: #f3f6fb; --ink-2: #b4bfd0; --ink-3: #8491a6;
+  --accent: #8fe36a; --accent-soft: #23482a; --accent-ink: #d9f7cd; --star: #7fdc45;
+  --code-bg: #111a2b; --dim: #3b4658; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+  color-scheme: dark }
+
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 13px/1.45 var(--sans);
+  overflow: hidden; }
+#app { position: relative; height: 100%; overflow: hidden;
+  background-color: var(--paper);
+  background-image: linear-gradient(var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-strong) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
+#map { position: absolute; inset: 0; }
+#map canvas { outline: none; }
+
+.col { position: absolute; top: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 12px;
+  pointer-events: none; }
+#left { left: max(16px, env(safe-area-inset-left, 0px)); width: 340px; }
+#right { right: max(16px, env(safe-area-inset-right, 0px)); width: 360px; }
+.card { pointer-events: auto; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: var(--shadow); padding: 16px 18px; min-height: 0; }
+.card.scroll { overflow-y: auto; flex: 0 1 auto; }
+#left > .card:first-child { flex: none; }
+
+h1 { font: 600 27px/1.12 var(--serif); margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.head { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; }
+.counts { margin: 8px 0 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.counts b { color: var(--ink); font-weight: 600; }
+.eyebrow { font: 500 10.5px/1 var(--mono); letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-3); margin: 16px 0 8px; }
+.icon-btn { flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--card); color: var(--ink-2); cursor: pointer; display: grid; place-items: center; }
+.icon-btn:hover { color: var(--ink); border-color: var(--ink-3); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.search { position: relative; }
+.search input { width: 100%; box-sizing: border-box; font: 13px var(--mono); padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink); }
+.search input::placeholder { color: var(--ink-3); }
+#results { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px;
+  list-style: none; background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: var(--shadow); max-height: 300px; overflow-y: auto; }
+#results li { padding: 5px 8px; border-radius: 4px; cursor: pointer; font: 12px var(--mono);
+  overflow-wrap: anywhere; }
+#results li small { display: block; color: var(--ink-3); font: 11px var(--sans); }
+#results li[aria-selected="true"], #results li:hover { background: var(--accent-soft); color: var(--accent-ink); }
+
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; gap: 2px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--code-bg); }
+.seg button { border: 0; background: none; color: var(--ink-2); font: 500 12.5px var(--sans);
+  padding: 7px 0; border-radius: 4px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-ink); }
+.ramp { margin-top: 8px; font-size: 11.5px; color: var(--ink-2); }
+.ramp i { display: block; height: 8px; border-radius: 2px; margin-bottom: 4px; }
+.ramp div { display: flex; justify-content: space-between; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.checks label { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); cursor: pointer; }
+.checks input { accent-color: var(--accent); margin: 0; }
+.heads { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.heads button, .names button { all: unset; cursor: pointer; font: 12px/1.35 var(--mono); color: var(--accent);
+  overflow-wrap: anywhere; }
+.heads button:hover, .names button:hover { text-decoration: underline; }
+.heads button:focus-visible, .names button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.legend-note { color: var(--ink-2); margin: 0 0 10px; font-size: 12.5px; }
+#clusters { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+#clusters button { all: unset; box-sizing: border-box; width: 100%; display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 3px 4px;
+  border-radius: 4px; cursor: pointer; font: 12px var(--mono); }
+#clusters button:hover, #clusters button[aria-pressed="true"] { background: var(--code-bg); }
+#clusters button:focus-visible { outline: 2px solid var(--accent); }
+#clusters i { width: 11px; height: 11px; border-radius: 2px; }
+#clusters span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#clusters em { font-style: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.unused-row { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+#detail h2 { font: 600 15px/1.3 var(--mono); margin: 0; overflow-wrap: anywhere; }
+#detail .ns { font: 11.5px var(--mono); color: var(--ink-3); overflow-wrap: anywhere; margin-top: 3px; }
+#detail .doc { font: 15px/1.5 var(--serif); margin: 12px 0 0; overflow-wrap: anywhere; max-height: 13.5em; overflow-y: auto; }
+#detail .doc code { font: 12.5px var(--mono); background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+#detail pre { font: 11.5px/1.5 var(--mono); background: var(--code-bg); border-radius: 4px; padding: 9px 10px;
+  margin: 12px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 170px; overflow-y: auto; }
+.facts { margin: 12px 0 0; display: grid; gap: 4px; color: var(--ink-2); font-size: 12.5px; }
+.facts code { font: 12px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+.chip { display: inline-flex; gap: 7px; align-items: center; font: 12px var(--mono); color: var(--ink); }
+.chip i { width: 9px; height: 9px; border-radius: 2px; }
+a.src { color: var(--accent); font-weight: 500; text-decoration: none; }
+a.src:hover { text-decoration: underline; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0 0; padding: 14px 0;
+  border-block: 1px solid var(--line); }
+.stats b { display: block; font: 500 19px/1.1 var(--mono); font-variant-numeric: tabular-nums; }
+.stats span { display: block; font-size: 11px; line-height: 1.25; color: var(--ink-2); margin-top: 4px; }
+.acts { display: grid; gap: 7px; margin-top: 14px; }
+.acts button { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: 10px;
+  align-items: baseline; padding: 8px 11px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer;
+  font-weight: 500; }
+.acts button em { font: 11.5px var(--mono); color: var(--ink-2); font-style: normal; white-space: nowrap; }
+.acts button:hover { border-color: var(--ink-3); }
+.acts button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-ink); }
+.acts button[aria-pressed="true"] em { color: var(--accent-ink); }
+.acts button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.acts button:disabled { opacity: .45; cursor: default; }
+.names { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; max-height: 190px; overflow-y: auto; }
+.names li { display: flex; gap: 7px; align-items: baseline; }
+.names i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.names small { color: var(--ink-3); font: 10.5px var(--sans); white-space: nowrap; }
+.foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); display: flex;
+  justify-content: space-between; gap: 12px; color: var(--ink-3); font-size: 11.5px; }
+.foot button { all: unset; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
+.foot button:hover { color: var(--ink); text-decoration: underline; }
+.note { color: var(--ink-3); font-size: 11.5px; line-height: 1.4; margin: 14px 0 0; }
+
+#tip { position: absolute; z-index: 6; pointer-events: none; background: var(--ink); color: var(--paper);
+  font: 11.5px var(--mono); padding: 5px 8px; border-radius: 4px; max-width: 320px; overflow-wrap: anywhere; }
+#tip small { display: block; font: 11px var(--sans); opacity: .75; }
+#more { display: none; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-2); }
+
+@media (max-width: 820px) {
+  .col { top: 10px; bottom: auto; }
+  #left { left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+    width: auto; max-height: calc(100% - 20px); }
+  #left .card { padding: 12px 14px; }
+  h1 { font-size: 20px; }
+  .counts { margin: 4px 0 10px; font-size: 12px; }
+  #more { display: grid; }
+  #left:not(.open) .fold, #left:not(.open) #legend { display: none; }
+  #right { top: auto; bottom: 10px; left: max(16px, env(safe-area-inset-left, 0px));
+    right: max(16px, env(safe-area-inset-right, 0px)); width: auto; max-height: 56%; }
+  .stats b { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div id="app">
+  <div id="map"></div>
+  <div id="status">Loading the atlas…</div>
+
+  <div class="col" id="left">
+    <section class="card">
+      <div class="head">
+        <h1 id="title">Lean Atlas</h1>
+        <span style="display:flex;gap:6px">
+          <button class="icon-btn" id="more" type="button" aria-expanded="false" aria-label="Show the options">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg></button>
+          <button class="icon-btn" id="theme" type="button" aria-label="Switch between light and dark">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M13.2 9.6A5.6 5.6 0 0 1 6.4 2.8a5.6 5.6 0 1 0 6.8 6.8Z"/></svg></button>
+        </span>
+      </div>
+      <p class="counts" id="counts"></p>
+      <div class="search">
+        <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Find a declaration" aria-label="Find a declaration" aria-controls="results">
+        <ul id="results" role="listbox" hidden></ul>
+      </div>
+      <div class="fold">
+        <p class="eyebrow">Colour by</p>
+        <div class="seg" id="mode">
+          <button type="button" data-mode="cluster" aria-pressed="true">Cluster</button>
+          <button type="button" data-mode="depth" aria-pressed="false">Depth</button>
+          <button type="button" data-mode="chain" aria-pressed="false">Chain</button>
+        </div>
+        <div class="ramp" id="ramp" hidden><i></i><div><span></span><span></span></div></div>
+        <p class="eyebrow">Show</p>
+        <div class="checks">
+          <label><input type="checkbox" id="c-labels" checked> Labels</label>
+          <label><input type="checkbox" id="c-edges"> Edges</label>
+          <label><input type="checkbox" id="c-unused"> Grey out unused</label>
+          <label><input type="checkbox" id="c-chain"> Longest chain</label>
+        </div>
+        <p class="eyebrow">Headline theorems</p>
+        <ul class="heads" id="heads"></ul>
+      </div>
+    </section>
+    <section class="card scroll" id="legend">
+      <p class="eyebrow" style="margin-top:0">Clusters</p>
+      <p class="legend-note">Declarations in each cluster, then the share of them the headline theorems use.</p>
+      <ul id="clusters"></ul>
+      <div class="unused-row"><span>Unused by every headline theorem</span><b id="n-unused"></b></div>
+      <p class="note">An edge means that Lean's term for one declaration mentions the other, in its
+        statement or in its proof. It does not say that a declaration states what a paper states.</p>
+    </section>
+  </div>
+
+  <div class="col" id="right"><section class="card scroll" id="detail" hidden></section></div>
+  <div id="tip" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/deck.gl@9.1.14/dist.min.js"></script>
+<script>
+(async function () {
+"use strict";
+const INLINE = /*ATLAS_DATA*/null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => n.toLocaleString("en-US");
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+let D;
+try {
+  D = INLINE || await (await fetch("atlas-data.json")).json();
+} catch (e) {
+  $("status").textContent = "The atlas data could not be loaded.";
+  return;
+}
+const N = D.name.length;
+const K = D.clusters.length;
+
+// ---- the graph ---------------------------------------------------------------------------
+const uses = D.uses;
+const users = Array.from({ length: N }, () => []);
+for (let i = 0; i < N; i++) for (const j of uses[i]) users[j].push(i);
+const inStatement = D.statement_uses.map((a) => new Set(a));
+const used = D.dist.map((d) => d >= 0);
+const isHead = new Set(D.headline);
+const last = D.name.map((n) => n.slice(n.lastIndexOf(".") + 1));
+const lower = D.name.map((n) => n.toLowerCase());
+
+// Shortest chains from the headline theorems: each declaration's predecessor on one of them.
+const prev = new Int32Array(N).fill(-1);
+{
+  const seen = new Uint8Array(N); const q = [];
+  for (const h of D.headline) { seen[h] = 1; q.push(h); }
+  for (let k = 0; k < q.length; k++) for (const w of uses[q[k]]) if (!seen[w]) { seen[w] = 1; prev[w] = q[k]; q.push(w); }
+}
+function reach(start, adj) {
+  const parent = new Map([[start, -1]]); const q = [start];
+  for (let k = 0; k < q.length; k++) for (const w of adj[q[k]]) if (!parent.has(w)) { parent.set(w, q[k]); q.push(w); }
+  return parent;
+}
+
+// ---- state -------------------------------------------------------------------------------
+const S = { mode: "cluster", labels: true, edges: false, unused: false, chain: false, sel: -1, act: null, focus: -1 };
+let HL = null;      // { nodes: Set, edges: [[a, b]] } while something is highlighted
+
+const RAMPS = {
+  depth: { light: ["#f2b33d", "#ee7a45", "#d9476b", "#a43392", "#5d2f9d", "#1e2a6c"],
+           dark: ["#ffe08a", "#fdb25b", "#f57c6b", "#d55aa0", "#9a6be0", "#6f8df5"] },
+  chain: { light: ["#9fdcd6", "#56bcc4", "#2b97b8", "#2a6ea9", "#2d478f", "#241f5d"],
+           dark: ["#3f5873", "#3d7ba4", "#3fa3bd", "#58c7c4", "#93e2c9", "#d6f7d5"] },
+};
+function theme() {
+  const t = document.documentElement.dataset.theme;
+  return t === "dark" || t === "light" ? t : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+}
+let T = {};
+function readTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (name) => cs.getPropertyValue(name).trim();
+  const name = theme();
+  T = { name, ink: hex(v("--ink")), card: hex(v("--card")), dim: hex(v("--dim")), paper: hex(v("--paper")),
+        star: v("--star"), pal: D.palette[name].map(hex),
+        depth: RAMPS.depth[name].map(hex), chain: RAMPS.chain[name].map(hex) };
+}
+function ramp(stops, t) {
+  const u = Math.max(0, Math.min(1, t)) * (stops.length - 1), a = Math.floor(u), b = Math.min(stops.length - 1, a + 1), f = u - a;
+  return [0, 1, 2].map((k) => Math.round(stops[a][k] + (stops[b][k] - stops[a][k]) * f));
+}
+function baseColor(i) {
+  if (!used[i] && (S.unused || S.mode === "depth")) return T.dim;
+  if (S.mode === "depth") return ramp(T.depth, D.dist[i] / Math.max(1, D.counts.max_dist));
+  if (S.mode === "chain") return ramp(T.chain, D.height[i] / Math.max(1, D.counts.max_height));
+  return T.pal[D.cluster[i]];
+}
+function nodeColor(i) {
+  const c = baseColor(i);
+  if (HL) return HL.nodes.has(i) ? [c[0], c[1], c[2], 255] : [c[0], c[1], c[2], 26];
+  if (S.focus >= 0 && D.cluster[i] !== S.focus) return [c[0], c[1], c[2], 30];
+  return [c[0], c[1], c[2], 235];
+}
+const radius = (i) => 0.2 + 0.07 * Math.sqrt(Math.min(users[i].length, 120)) + (isHead.has(i) ? 0.2 : 0);
+
+// ---- the map -----------------------------------------------------------------------------
+const edgesAll = [];
+for (let i = 0; i < N; i++) for (const j of uses[i]) edgesAll.push([i, j]);
+const pos = (i) => [D.x[i], D.y[i]];
+const allIds = Array.from({ length: N }, (_, i) => i);
+const treeEdges = [];
+for (let i = 0; i < N; i++) if (D.tree[i] >= 0) treeEdges.push([i, D.tree[i]]);
+const starIcon = () => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 4l8.2 18.1 19.8 2.2-14.8 13.3 4.2 19.4L32 47.1 14.6 57l4.2-19.4L4 24.3l19.8-2.2z" fill="${T.star}" stroke="${T.name === "dark" ? "#0e2a14" : "#17451f"}" stroke-width="3.5" stroke-linejoin="round"/></svg>`);
+
+function fit() {
+  const el = $("map"), w = el.clientWidth, h = el.clientHeight, wide = w > 820;
+  const padL = wide ? 372 : 16, padR = wide ? (S.sel >= 0 ? 392 : 24) : 16, padT = wide ? 24 : 150, padB = 24;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < N; i++) { if (D.x[i] < x0) x0 = D.x[i]; if (D.x[i] > x1) x1 = D.x[i]; if (D.y[i] < y0) y0 = D.y[i]; if (D.y[i] > y1) y1 = D.y[i]; }
+  const fw = Math.max(120, w - padL - padR), fh = Math.max(120, h - padT - padB);
+  const scale = Math.min(fw / (x1 - x0), fh / (y1 - y0)) * 0.96;
+  return { target: [(x0 + x1) / 2 - (padL - padR) / 2 / scale, (y0 + y1) / 2 - (padT - padB) / 2 / scale, 0],
+           zoom: Math.log2(scale), minZoom: Math.log2(scale) - 1.5, maxZoom: Math.log2(scale) + 7 };
+}
+let view = fit();
+let baseZoom = view.zoom;
+let deckgl = null;
+let moved = false;
+
+function layers() {
+  const out = [];
+  // Each declaration's link to the one it hangs from draws the bursts; all the other uses are
+  // shown on request.
+  if (!HL) out.push(new deck.LineLayer({
+    id: "tree", data: treeEdges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
+    getColor: (e) => { const c = baseColor(e[0]); return [c[0], c[1], c[2], S.focus >= 0 && D.cluster[e[0]] !== S.focus ? 14 : (T.name === "dark" ? 120 : 105)]; },
+    getWidth: 1, widthUnits: "pixels", updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused] } }));
+  if (S.edges && !HL) out.push(new deck.LineLayer({
+    id: "edges", data: edgesAll,
+    getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
+    getColor: (e) => { const c = baseColor(e[0]); return [c[0], c[1], c[2], T.name === "dark" ? 34 : 30]; },
+    getWidth: 1, widthUnits: "pixels", updateTriggers: { getColor: [S.mode, T.name, S.unused] } }));
+  if (HL && HL.edges.length) out.push(new deck.LineLayer({
+    id: "hl-edges", data: HL.edges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
+    getColor: (e) => { const c = baseColor(e[1]); return [c[0], c[1], c[2], HL.edges.length > 1500 ? 90 : 170]; },
+    getWidth: HL.thick ? 2.4 : 1.2, widthUnits: "pixels", updateTriggers: { getColor: [S.mode, T.name, HL] } }));
+  out.push(new deck.ScatterplotLayer({
+    id: "nodes", data: allIds, pickable: true, getPosition: pos, getRadius: radius, radiusUnits: "common",
+    radiusMinPixels: 1.5, radiusMaxPixels: 9, getFillColor: nodeColor, stroked: false,
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused] } }));
+  if (S.sel >= 0) out.push(new deck.ScatterplotLayer({
+    id: "sel", data: [S.sel], getPosition: pos, getRadius: (i) => radius(i) + 0.12, radiusUnits: "common",
+    radiusMinPixels: 5, filled: false, stroked: true, getLineColor: [...T.ink, 255], lineWidthUnits: "pixels", getLineWidth: 2 }));
+  out.push(new deck.IconLayer({
+    id: "stars", data: D.headline, getPosition: pos, iconAtlas: starIcon(),
+    iconMapping: { star: { x: 0, y: 0, width: 64, height: 64, anchorY: 32 } }, getIcon: () => "star",
+    getSize: (i) => (i === D.star ? 34 : 17), sizeUnits: "pixels", pickable: true, updateTriggers: { getSize: [D.star] } }));
+  if (S.labels) {
+    out.push(new deck.TextLayer({
+      id: "labels", data: shownLabels(),
+      getPosition: (c) => [c.x, c.y], getText: (c) => c.label, getSize: 12.5, sizeUnits: "pixels",
+      fontFamily: "Inter, system-ui, sans-serif", fontWeight: 500, characterSet: "auto",
+      getColor: [...T.ink, HL ? 150 : 255], background: true, backgroundPadding: [6, 3],
+      getBackgroundColor: [...T.card, HL ? 120 : 228], getTextAnchor: "middle", getAlignmentBaseline: "center",
+      updateTriggers: { getColor: [T.name, HL], getBackgroundColor: [T.name, HL] } }));
+    out.push(new deck.TextLayer({
+      id: "star-label", data: [D.star], getPosition: pos, getText: (i) => last[i], getSize: 21, sizeUnits: "pixels",
+      fontFamily: '"STIX Two Text", Georgia, serif', fontWeight: 600, characterSet: "auto",
+      getColor: [...T.ink, 255], background: true, backgroundPadding: [7, 3], getBackgroundColor: [...T.card, 215],
+      getTextAnchor: "start", getAlignmentBaseline: "center", getPixelOffset: [24, 0],
+      updateTriggers: { getColor: [T.name], getBackgroundColor: [T.name] } }));
+  }
+  const names = shownNames();
+  if (names.length) out.push(new deck.TextLayer({
+    id: "names", data: names, getPosition: pos, getText: (i) => last[i], getSize: 11, sizeUnits: "pixels",
+    fontFamily: '"JetBrains Mono", ui-monospace, monospace', fontWeight: 500, characterSet: "auto",
+    getColor: (i) => [...T.ink, !HL || HL.nodes.has(i) ? 255 : 90], background: true, backgroundPadding: [4, 2],
+    getBackgroundColor: [...T.card, 205], getTextAnchor: "start", getAlignmentBaseline: "center", getPixelOffset: [11, 0],
+    updateTriggers: { getColor: [T.name, HL], getBackgroundColor: [T.name] } }));
+  return out;
+}
+// Once the reader has zoomed in: the names of the declarations in view, the most used first,
+// as many as fit without covering one another.
+function shownNames() {
+  if (!S.labels || view.zoom < baseZoom + 1.7) return [];
+  const el = $("map"), s = 2 ** view.zoom, hw = el.clientWidth / 2 / s, hh = el.clientHeight / 2 / s;
+  const [cx, cy] = view.target, seen = [];
+  for (let i = 0; i < N; i++) if (Math.abs(D.x[i] - cx) < hw && Math.abs(D.y[i] - cy) < hh) seen.push(i);
+  seen.sort((a, b) => (HL ? HL.nodes.has(b) - HL.nodes.has(a) : 0) || users[b].length - users[a].length || a - b);
+  const placed = [], out = [];
+  for (const i of seen) {
+    if (out.length >= 60) break;
+    const w = 6.7 * last[i].length + 10, x = D.x[i] * s + 11 + w / 2, y = D.y[i] * s;
+    if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 3 && Math.abs(p.y - y) < 17)) continue;
+    placed.push({ x, y, w }); out.push(i);
+  }
+  return out;
+}
+// Cluster labels, largest cluster first; one that would cover a label already placed waits
+// until the reader zooms in.
+function shownLabels() {
+  const scale = 2 ** view.zoom, placed = [], out = [];
+  D.clusters.forEach((c, k) => {
+    if (S.focus >= 0 && k !== S.focus) return;
+    const w = 7.1 * c.label.length + 16, h = 22, x = c.x * scale, y = c.y * scale;
+    if (placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 4 && Math.abs(p.y - y) < (p.h + h) / 2 + 3)) return;
+    placed.push({ x, y, w, h }); out.push({ ...c, k });
+  });
+  return out;
+}
+let labelKey = "";
+const labelsNow = () => shownLabels().map((c) => c.k).join() + "|" + shownNames().join();
+function draw() { if (deckgl) { labelKey = labelsNow(); deckgl.setProps({ layers: layers() }); } }
+function onView(v) {
+  view = v;
+  if (S.labels && labelsNow() !== labelKey) draw();
+}
+
+function hover(info) {
+  const tip = $("tip");
+  if (info.index < 0 || info.object == null) { tip.hidden = true; return; }
+  const i = info.object;
+  tip.innerHTML = esc(last[i]) + "<small>" + esc(D.kinds[D.kind[i]] + " · " + D.clusters[D.cluster[i]].label) + "</small>";
+  tip.hidden = false;
+  const w = $("app").clientWidth;
+  tip.style.left = Math.min(info.x + 14, w - 330) + "px";
+  tip.style.top = info.y + 14 + "px";
+}
+function flyTo(i) {
+  moved = true;
+  view = { ...view, target: [D.x[i], D.y[i], 0], zoom: Math.max(view.zoom, baseZoom + 2.4),
+           transitionDuration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700 };
+  deckgl.setProps({ initialViewState: view });
+}
+
+// ---- the chosen declaration -------------------------------------------------------------------
+const ACTS = {
+  uses: (i) => ({ nodes: new Set([i, ...uses[i]]), edges: uses[i].map((j) => [i, j]), list: uses[i] }),
+  users: (i) => ({ nodes: new Set([i, ...users[i]]), edges: users[i].map((j) => [j, i]), list: users[i] }),
+  path: (i) => { const p = [i]; while (prev[p[p.length - 1]] >= 0) p.push(prev[p[p.length - 1]]);
+    return { nodes: new Set(p), edges: p.slice(1).map((v, k) => [v, p[k]]), list: p.slice().reverse(), thick: true, ordered: true }; },
+  needs: (i) => { const m = reach(i, uses); return { nodes: new Set(m.keys()), edges: [...m].filter(([, p]) => p >= 0).map(([v, p]) => [p, v]) }; },
+  breaks: (i) => { const m = reach(i, users); return { nodes: new Set(m.keys()), edges: [...m].filter(([, p]) => p >= 0).map(([v, p]) => [v, p]) }; },
+};
+function setAct(name) {
+  S.act = S.act === name ? null : name;
+  HL = S.act ? ACTS[S.act](S.sel) : (S.chain ? chainHL() : null);
+  detail(); draw();
+}
+const chainHL = () => ({ nodes: new Set(D.chain), edges: D.chain.slice(1).map((v, k) => [D.chain[k], v]), thick: true });
+function select(i, fly) {
+  const opened = (S.sel < 0) !== (i < 0);
+  S.sel = i; S.act = null; HL = S.chain ? chainHL() : null;
+  if (i >= 0) $("left").classList.remove("open");
+  detail(); draw();
+  if (i >= 0 && fly) flyTo(i);
+  else if (opened && !moved) refit();
+}
+function refit() {
+  view = { ...fit(), transitionDuration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400 };
+  baseZoom = view.zoom;
+  deckgl.setProps({ initialViewState: view });
+}
+function docHtml(s) {
+  return esc(s.trim()).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\n{2,}/g, "<br><br>");
+}
+function nameList(list, ordered) {
+  if (!list || !list.length) return "";
+  const items = (ordered ? list : list.slice().sort((a, b) => users[b].length - users[a].length || (D.name[a] < D.name[b] ? -1 : 1))).slice(0, 400);
+  return '<ul class="names">' + items.map((j) => {
+    const c = T.pal[D.cluster[j]];
+    const tag = S.act === "uses" && inStatement[S.sel].has(j) ? "<small>in its statement</small>" : "";
+    return `<li><i style="background:rgb(${c})"></i><button type="button" data-go="${j}">${esc(last[j])}</button>${tag}</li>`;
+  }).join("") + "</ul>";
+}
+function detail() {
+  const el = $("detail"), i = S.sel;
+  el.hidden = i < 0;
+  if (i < 0) return;
+  const name = D.name[i], ns = name.slice(0, name.length - last[i].length - 1);
+  const c = D.clusters[D.cluster[i]], col = T.pal[D.cluster[i]];
+  const lines = D.end[i] - D.line[i] + 1;
+  const src = D.repo.url && D.repo.sha
+    ? `<a class="src" target="_blank" rel="noopener" href="${esc(D.repo.url)}/blob/${esc(D.repo.sha)}/${esc(D.sources[D.module[i]])}#L${D.line[i]}-L${D.end[i]}">Go to source ↗</a>` : "";
+  const pct = (n) => (100 * n / Math.max(1, N - 1)).toFixed(1) + "%";
+  const nSt = uses[i].filter((j) => inStatement[i].has(j)).length;
+  const act = (key, label, count, off) =>
+    `<button type="button" data-act="${key}" aria-pressed="${S.act === key}"${off ? " disabled" : ""}><span>${label}</span><em>${count}</em></button>`;
+  const starName = last[D.star];
+  el.innerHTML =
+    `<h2>${esc(last[i])}</h2>` + (ns ? `<div class="ns">${esc(ns)}</div>` : "") +
+    (D.doc[i] ? `<p class="doc">${docHtml(D.doc[i])}</p>` : "") +
+    (D.sig[i] ? `<pre>${esc(D.sig[i])}</pre>` : "") +
+    `<div class="facts"><span>${esc(D.kinds[D.kind[i]])}${D.private[i] ? " (private)" : ""} · ${fmt(lines)} line${lines === 1 ? "" : "s"}` +
+      (isHead.has(i) ? " · headline theorem" : "") + (used[i] ? "" : " · unused by the headline theorems") + `</span>` +
+    `<span>module <code>${esc(D.modules[D.module[i]])}</code></span>` +
+    `<span class="chip"><i style="background:rgb(${col})"></i>${esc(c.label)}</span>${src}</div>` +
+    `<div class="stats"><div><b>${fmt(uses[i].length)}</b><span>uses</span></div><div><b>${fmt(users[i].length)}</b><span>used by</span></div>` +
+      `<div><b>${D.dist[i] >= 0 ? D.dist[i] : "–"}</b><span>steps from a headline theorem</span></div>` +
+      `<div><b>${D.height[i]}</b><span>depth</span></div></div>` +
+    `<div class="acts">` +
+      act("uses", "Show what it uses", `${fmt(uses[i].length)} · ${nSt} in its statement`, !uses[i].length) +
+      act("users", "Show what uses it", fmt(users[i].length), !users[i].length) +
+      act("path", "Shortest chain from a headline theorem", D.dist[i] >= 0 ? `${D.dist[i]} step${D.dist[i] === 1 ? "" : "s"}` : "none", !(D.dist[i] > 0)) +
+      act("needs", "Everything it depends on", `${fmt(D.needs[i])} · ${pct(D.needs[i])}`, !D.needs[i]) +
+      act("breaks", "Everything that depends on it", `${fmt(D.breaks[i])} · ${pct(D.breaks[i])}`, !D.breaks[i]) +
+    `</div>` + (HL && S.act ? nameList(HL.list, HL.ordered) : "") +
+    `<div class="foot"><span>${fmt(D.external[i])} uses outside the project</span><button type="button" data-clear>Clear selection</button></div>`;
+}
+$("detail").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.act) setAct(b.dataset.act);
+  else if (b.dataset.go) select(+b.dataset.go, true);
+  else if ("clear" in b.dataset) select(-1);
+});
+
+// ---- controls ----------------------------------------------------------------------------
+function legend() {
+  $("clusters").innerHTML = D.clusters.map((c, k) =>
+    `<li><button type="button" data-k="${k}" aria-pressed="${S.focus === k}" title="${esc(c.label)}"><i style="background:rgb(${T.pal[k]})"></i><span>${esc(c.label)}</span><em>${fmt(c.size)} · ${Math.round(100 * c.used / c.size)}%</em></button></li>`).join("");
+}
+function rampLegend() {
+  const el = $("ramp"); el.hidden = S.mode === "cluster";
+  if (el.hidden) return;
+  const stops = RAMPS[S.mode][T.name];
+  el.querySelector("i").style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+  const [a, b] = el.querySelectorAll("span");
+  if (S.mode === "depth") { a.textContent = "a headline theorem"; b.textContent = `${D.counts.max_dist} steps from one`; }
+  else { a.textContent = "rests on nothing here"; b.textContent = `a chain of ${D.counts.max_height}`; }
+}
+function chrome() {
+  $("title").textContent = D.title;
+  $("counts").innerHTML = `<b>${fmt(N)}</b> declarations · <b>${fmt(D.counts.dependencies)}</b> dependencies`;
+  $("n-unused").textContent = fmt(D.counts.unused);
+  $("heads").innerHTML = D.headline.map((i) =>
+    `<li><button type="button" data-go="${i}">${esc(last[i])}${i === D.star ? " ★" : ""}</button></li>`).join("");
+  legend(); rampLegend();
+}
+$("heads").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) select(+b.dataset.go, true); });
+$("clusters").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.focus = S.focus === +b.dataset.k ? -1 : +b.dataset.k; legend(); draw();
+});
+$("mode").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  S.mode = b.dataset.mode;
+  for (const x of $("mode").children) x.setAttribute("aria-pressed", x === b);
+  rampLegend(); draw();
+});
+for (const [id, key] of [["c-labels", "labels"], ["c-edges", "edges"], ["c-unused", "unused"], ["c-chain", "chain"]])
+  $(id).addEventListener("change", (e) => {
+    S[key] = e.target.checked;
+    if (key === "chain" && !S.act) HL = S.chain ? chainHL() : null;
+    draw();
+  });
+$("more").addEventListener("click", () => {
+  const open = $("left").classList.toggle("open"); $("more").setAttribute("aria-expanded", open);
+});
+$("theme").addEventListener("click", () => {
+  document.documentElement.dataset.theme = theme() === "dark" ? "light" : "dark";
+});
+function retheme() { readTheme(); legend(); rampLegend(); detail(); draw(); }
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", retheme);
+
+// Search: a name's last component first, then anywhere in the name.
+let hits = [], cursor = 0;
+function search(q) {
+  q = q.trim().toLowerCase(); hits = [];
+  if (q.length >= 2) {
+    const a = [], b = [], c = [];
+    for (let i = 0; i < N; i++) {
+      const at = lower[i].indexOf(q); if (at < 0) continue;
+      const l = last[i].toLowerCase();
+      (l.startsWith(q) ? a : l.includes(q) ? b : c).push(i);
+    }
+    const rank = (x, y) => users[y].length - users[x].length || D.name[x].length - D.name[y].length;
+    hits = [...a.sort(rank), ...b.sort(rank), ...c.sort(rank)].slice(0, 40);
+  }
+  cursor = 0; showHits();
+}
+function showHits() {
+  const ul = $("results"); ul.hidden = !hits.length;
+  ul.innerHTML = hits.map((i, k) =>
+    `<li role="option" data-i="${i}" aria-selected="${k === cursor}">${esc(last[i])}<small>${esc(D.kinds[D.kind[i]])} · ${esc(D.clusters[D.cluster[i]].label)}</small></li>`).join("");
+}
+$("q").addEventListener("input", (e) => search(e.target.value));
+$("q").addEventListener("keydown", (e) => {
+  if (!hits.length) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    cursor = (cursor + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; showHits(); e.preventDefault();
+  } else if (e.key === "Enter") { pick(hits[cursor]); e.preventDefault(); }
+  else if (e.key === "Escape") { hits = []; showHits(); }
+});
+$("results").addEventListener("mousedown", (e) => { const li = e.target.closest("li"); if (li) { pick(+li.dataset.i); e.preventDefault(); } });
+function pick(i) { hits = []; showHits(); $("q").value = last[i]; select(i, true); }
+
+// ---- start -------------------------------------------------------------------------------
+readTheme(); chrome();
+try { await Promise.all([document.fonts.load('500 13px Inter'), document.fonts.load('600 21px "STIX Two Text"')]); } catch (e) { /* the fallback faces are used */ }
+if (typeof deck === "undefined") { $("status").textContent = "The map library could not be loaded."; return; }
+deckgl = new deck.Deck({
+  parent: $("map"), views: new deck.OrthographicView({ flipY: true }), initialViewState: view,
+  controller: { dragRotate: false, doubleClickZoom: true, inertia: 250 },
+  onViewStateChange: ({ viewState, interactionState }) => {
+    if (interactionState && (interactionState.isDragging || interactionState.isZooming || interactionState.isPanning)) moved = true;
+    onView(viewState);
+  },
+  getCursor: ({ isDragging, isHovering }) => (isDragging ? "grabbing" : isHovering ? "pointer" : "grab"),
+  onHover: hover, pickingRadius: 5,
+  onClick: (info) => { if (info.object != null && info.index >= 0 && typeof info.object === "number") select(info.object); else if (!info.object) select(-1); },
+  layers: layers(),
+});
+$("status").hidden = true;
+addEventListener("resize", () => { if (!moved) refit(); });
+if (new URLSearchParams(location.search).has("star")) select(D.star);
+})();
+</script>
