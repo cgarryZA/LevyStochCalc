@@ -13,7 +13,9 @@ python3 tools/atlas/atlas.py --out atlas.html \
 
 `atlas.html` is one self-contained page (it loads the drawing library and its fonts from a
 CDN). The first `--headline` is starred; with none, the theorems nothing uses that rest on the
-most are taken.
+most are taken. `--lib NAME` (repeatable) maps only those libraries of the
+lakefile; `--project DIR` maps another Lake project, which is how the papers built on this
+library get their maps from this copy of the tool.
 
 The `Atlas` workflow (`.github/workflows/atlas.yml`) runs the same command after CI has passed
 on `master` and publishes the page with GitHub Pages at
@@ -78,6 +80,11 @@ they crowd, and fewer cluster labels are shown when the map itself is small.
 - `E`, or the arrows button, spreads the clusters apart and brings them back. The bursts, the
   labels and the view move together; the faint threads between clusters fade out for the move
   and back in after it, since there are too many to move every frame.
+- The download button saves the map as a PDF: the whole map as it is now (arrangement,
+  colouring, theme, what is highlighted) drawn as geometry, every thread a line and every
+  declaration a disc, so it is sharp at any size. The page is the map at 8 points to a unit
+  with the caption; all cluster labels that fit and the headline theorems are named. The page
+  writes the file itself, with no library: under a megabyte for this library.
 - `P`, or the frame button, shows only the map with a caption; `Esc` brings the tools back.
   `/` opens the search.
 - `?present` in the address opens the page that way, `?present=bare` without the caption,
