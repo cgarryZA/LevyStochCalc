@@ -70,6 +70,11 @@ over the map, placed in order of importance: the starred theorem, then clusters 
 once the reader has zoomed in, the names of the declarations in view. The title has no frame;
 search, the colourings and the list of clusters open from the row of tools under it.
 
+Brightness follows the zoom. The opacities were chosen with the map at about 7.5 pixels to a
+unit; seen from further off (a phone, or zoomed out) the same marks share fewer pixels and
+their light would pile up into white, so threads, points and halos are each dimmed by how much
+they crowd, and fewer cluster labels are shown when the map itself is small.
+
 - `E`, or the arrows button, spreads the clusters apart and brings them back. The bursts, the
   labels and the view move together; the faint threads between clusters fade out for the move
   and back in after it, since there are too many to move every frame.

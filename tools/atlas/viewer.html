@@ -391,7 +391,8 @@ function placeLabels() {
     placed.push({ x, y, w, h: 16 });
     out.push({ key: "s" + i, kind: "l-star", text: last[i], node: i, dx: 13 });
   }
-  const most = Math.round(10 + 10 * depthIn());
+  const B = BOUNDS[S.apart ? 1 : 0], across = Math.min($("map").clientWidth, (B[1] - B[0]) * s);
+  const most = Math.round(clamp(across / 130, 3, 10) + 10 * depthIn());
   let shown = 0;
   D.clusters.forEach((c, k) => {
     if (S.focus >= 0 ? k !== S.focus : shown >= most) return;
@@ -435,40 +436,53 @@ function setLabels() {
                                        : `translate(${(x + l.dx).toFixed(1)}px, calc(${y.toFixed(1)}px - 50%))`;
   });
 }
-let zoomStep = 0;
+// The drawing's opacities were chosen with the map at about 7.5 pixels to a unit. Seen from
+// further off, the same points and threads share fewer pixels and their light piles up, so each
+// kind of mark is dimmed by how much it crowds: threads (which shorten) in proportion, points
+// (which do not shrink below a visible size) faster, their halos faster still.
+const TUNED_AT = 7.5;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function gains() {
+  const k = 2 ** view.zoom / TUNED_AT;
+  return { thread: clamp(k ** 1.2, 0.08, 1.35), marked: clamp(k, 0.45, 1.35), point: clamp(k ** 1.6, 0.12, 1.1),
+           halo: clamp(k * k, 0.05, 1) };
+}
+let drawnZoom = 0;
 
 function layers() {
   const blend = T.dark ? GLOW : FLAT, out = [];
   const here = [mixT];
   const zin = depthIn(), lit = T.dark ? 1 : 0.8;
-  zoomStep = Math.round(zin * 2);
+  const G = gains();
+  drawnZoom = view.zoom;
   // Every other use, barely there: it is what ties the clusters together.
   if (S.edges && !HL) out.push(new deck.LineLayer({
     id: "web", data: webEdges, getSourcePosition: (e) => webEnd(e[0]), getTargetPosition: (e) => webEnd(e[1]),
     getColor: (e, { index }) => rgba(baseColor(e[0]),
       (webAt ? (T.dark ? 34 : 40) * webFade[index] : (T.dark ? 9 : 12)) * presence(e[0]) * presence(e[1])),
-    getWidth: 0.6, widthUnits: "pixels", parameters: blend, opacity: webShown, visible: webShown > 0,
+    getWidth: 0.6, widthUnits: "pixels", parameters: blend, opacity: webShown * G.thread, visible: webShown > 0,
     updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, webAt], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
   // Each declaration's thread to the one it hangs from: these draw the bursts.
   if (!HL) out.push(new deck.LineLayer({
     id: "tree", data: treeEdges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[0]), (T.dark ? 58 : 70) * presence(e[0])),
-    getWidth: 0.7, widthUnits: "pixels", parameters: blend,
+    getWidth: 0.7, widthUnits: "pixels", parameters: blend, opacity: G.thread,
     updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused], getSourcePosition: here, getTargetPosition: here } }));
   if (HL && HL.edges.length) out.push(new deck.LineLayer({
     id: "hl-edges", data: HL.edges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[1]), HL.edges.length > 1500 ? 70 : 150),
-    getWidth: HL.thick ? 1.6 : 0.8, widthUnits: "pixels", parameters: blend,
+    getWidth: HL.thick ? 1.6 : 0.8, widthUnits: "pixels", parameters: blend, opacity: G.marked,
     updateTriggers: { getColor: [S.mode, T.name, HL], getSourcePosition: here, getTargetPosition: here } }));
   // A soft halo under each point, in the dark.
   if (T.dark) out.push(new deck.ScatterplotLayer({
     id: "halo", data: allIds, getPosition: pos, getRadius: (i) => radius(i) * 3.4, radiusUnits: "common",
     radiusMinPixels: 1.6, radiusMaxPixels: 9 + 1.5 * zin, stroked: false, parameters: GLOW,
-    getFillColor: (i) => rgba(baseColor(i), 15 * presence(i) / (1 + 0.35 * zin)),
-    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused, zoomStep], getPosition: here } }));
+    opacity: G.halo / (1 + 0.35 * zin), getFillColor: (i) => rgba(baseColor(i), 15 * presence(i)),
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused], getPosition: here } }));
   out.push(new deck.ScatterplotLayer({
     id: "nodes", data: allIds, pickable: true, getPosition: pos, getRadius: radius, radiusUnits: "common",
     radiusMinPixels: 0.55, radiusMaxPixels: Math.min(7, 2.6 + 1.3 * zin), stroked: false, parameters: blend,
+    opacity: G.point,
     getFillColor: (i) => rgba(baseColor(i), 165 * lit * Math.max(presence(i), 0.14)),
     updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused], getPosition: here } }));
   if (S.sel >= 0) out.push(new deck.ScatterplotLayer({
@@ -488,7 +502,7 @@ function layers() {
 function draw() { if (deckgl) { deckgl.setProps({ layers: layers() }); setLabels(); } }
 function onView(v) {
   view = v;
-  if (Math.round(depthIn() * 2) !== zoomStep) draw(); else setLabels();
+  if (Math.abs(view.zoom - drawnZoom) > 0.03) draw(); else setLabels();
 }
 function hover(info) {
   const tip = $("tip");
@@ -515,7 +529,7 @@ function glide(to, mix, ms) {
              minZoom: Math.min(to.minZoom, from.zoom), maxZoom: to.maxZoom };
     mixT = lerp(from.mix, mix, e);
     deckgl.setProps({ initialViewState: view });
-    if (from.mix !== mix || Math.round(depthIn() * 2) !== zoomStep) draw(); else setLabels();
+    if (from.mix !== mix || Math.abs(view.zoom - drawnZoom) > 0.03) draw(); else setLabels();
     if (p < 1) anim = requestAnimationFrame(step);
     else { anim = 0; view = { ...view, minZoom: to.minZoom }; deckgl.setProps({ initialViewState: view }); draw(); }
   };
