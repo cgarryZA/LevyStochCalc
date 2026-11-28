@@ -45,6 +45,10 @@ owner. A generated constant that belongs to no declaration is looked through.
 **Clusters** come from module names: directories first, then the words of a file name
 (`Ito/JumpFormulaClosure.lean` is in `Ito · JumpFormula`). The largest cluster is cut at its
 next level until there are about 28 and none holds more than a twelfth of the declarations.
+The first cut keeps at most two thirds of that number, the largest; a family of files too small
+to stand as a cluster joins the cluster it shares the most uses with. So where one directory
+holds many small files, a label names most of its cluster, not all of it; the card of a
+declaration always gives its own file.
 
 **Measures**, per declaration: what it uses (and which of those appear in its statement) and
 what uses it; *depth*, the longest chain of dependencies beneath it; the number of steps from
@@ -100,7 +104,8 @@ a library's other results, its examples and its API are unused by any five theor
 
 ## Known limits
 
-- `lakefile.toml` only, read with regular expressions; `lakefile.lean` is not read.
+- `lakefile.toml` only, read with regular expressions; `lakefile.lean` is not read. A library's
+  `globs` (`A`, `A.*`, `A.+`) are followed, so modules its root does not import are mapped too.
 - The probe prints every signature, which takes a few minutes on a cold file cache.
 - Everything is sent to the browser in one file: fine for thousands of declarations, not for
   hundreds of thousands.
