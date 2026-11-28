@@ -1,0 +1,86 @@
+name: Atlas
+
+# The interactive map of the library's declarations (`tools/atlas/`), published with GitHub
+# Pages at https://cgarryza.github.io/LevyStochCalc/.
+on:
+  # After CI has passed on master. CI has by then attached that commit's build to the
+  # `build-cache` release, so this workflow restores it and compiles nothing.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  # A change to the atlas itself on any other branch: the page is built and kept as an artifact
+  # of the run; nothing is published.
+  push:
+    branches-ignore: [master]
+    paths: ["tools/atlas/**", ".github/workflows/atlas.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atlas-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      # The full history: a cached build is used only for an ancestor of the checked-out commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Install elan (Lean toolchain manager)
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Restore the build
+        env:
+          MACHINECHECKED_GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          lake exe cache get || true
+          pipx install machinechecked==0.1.25
+          machinechecked cache restore "${{ github.repository }}" \
+            || echo "no compatible cached build; building from source"
+
+      # The atlas reads the examples library as well as the main one.
+      - name: lake build
+        run: lake build --rehash LevyStochCalc LevyStochCalcExamples
+
+      # The headline theorems are pinned symbols of `tools/import_contract.md`; the first is
+      # the one the map stars.
+      - name: Write the atlas
+        run: |
+          mkdir -p _site
+          python3 tools/atlas/atlas.py --out _site/index.html \
+            --title "Lévy stochastic calculus in Lean" \
+            --headline itoLevyFormula_general \
+            --headline exists_unique_solvesBSDEJ \
+            --headline exists_predictable_jointIntegral \
+            --headline itoIsometry_compensated_unified_existence \
+            --headline itoLevyIsometry
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

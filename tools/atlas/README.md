@@ -15,6 +15,11 @@ python3 tools/atlas/atlas.py --out atlas.html \
 CDN). The first `--headline` is starred; with none, the theorems nothing uses that rest on the
 most are taken.
 
+The `Atlas` workflow (`.github/workflows/atlas.yml`) runs the same command after CI has passed
+on `master` and publishes the page with GitHub Pages at
+<https://cgarryza.github.io/LevyStochCalc/>. On any other branch a change under `tools/atlas/`
+builds the page and keeps it as an artifact of the run.
+
 This is a prototype, kept here because this library is the first it maps. It is meant to move
 into MachineChecked: the plan and its tickets are
 [cgarryZA/MachineChecked#810](https://github.com/cgarryZA/MachineChecked/issues/810), and the
