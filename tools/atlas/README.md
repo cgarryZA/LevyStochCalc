@@ -33,6 +33,7 @@ website's side is
 | `AtlasProbe.lean` | compiled against the built project with `lake env lean`; writes one JSON line for every constant of the project's libraries: kind, module, source lines, signature, docstring, and the project constants its statement and its value mention |
 | `atlas.py` | standard library only: folds compiler-generated constants into the declarations they belong to, makes the clusters, computes the measures and the positions, and writes the page |
 | `viewer.html` | the page: a WebGL map (deck.gl) with search, three colourings, and a card for the chosen declaration |
+| `poster.cjs` | a still image of the map, for a paper, a talk or a web page (needs Playwright) |
 
 **Declarations.** A constant counts as a declaration when it has source lines of its own and
 its name is not a generated one. `foo._proof_1`, `foo.eq_1`, `Foo.mk`, `Foo.rec` and a
@@ -49,10 +50,28 @@ the nearest headline theorem; everything it depends on; everything that depends 
 Declarations that use one another count as one step.
 
 **Positions.** Each cluster is a burst. A declaration hangs from the declaration of its cluster
-that uses it most immediately; the declarations nothing in the cluster uses sit around the
-cluster's centre, and what they rest on fans outwards, a chain in a line. Clusters that use one
-another lie near one another. The only randomness is a hash of each declaration's name, so a
-declaration keeps its place from one build to the next unless its neighbourhood changes.
+that uses it most immediately; the declarations nothing in the cluster uses make the cluster's
+head, and what they rest on fans out from them to one side, a chain in a line. Clusters stand
+apart, those that use one another nearer, each turned to point away from the middle of the map.
+The only randomness is a hash of each declaration's name, so a declaration keeps its place from
+one build to the next unless its neighbourhood changes.
+
+## The look
+
+The page is a night sky. Declarations are small translucent points whose light adds up where
+they crowd; each one's thread to the declaration it hangs from draws the bursts, and every
+other use is a much fainter thread, which is what ties the clusters together. Colours are a few
+families of jewel tones, one per directory, not one hue per cluster. Labels are small type laid
+over the map, placed in order of importance: the starred theorem, then clusters by size, then,
+once the reader has zoomed in, the names of the declarations in view. The title has no frame;
+search, the colourings and the list of clusters open from the row of tools under it.
+
+- `P`, or the frame button, shows only the map with a caption; `Esc` brings the tools back.
+  `/` opens the search.
+- `?present` in the address opens the page that way, `?present=bare` without the caption, and
+  `?theme=light` in the light variant.
+- `node tools/atlas/poster.cjs atlas.html poster.png` saves that view as a 3200 × 1800 image
+  (`--width`, `--height`, `--scale`, `--theme light`, `--bare`).
 
 ## What it does not say
 

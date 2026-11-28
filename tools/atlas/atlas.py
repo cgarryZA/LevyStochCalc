@@ -321,17 +321,19 @@ def distances(n: int, uses: list[list[int]], sources: list[int]) -> list[int]:
 # Positions
 
 
-ROOT_STEP, CHAIN_STEP, BRANCH_STEP, BRANCH_GROW, CONE_MAX = 0.62, 0.5, 0.7, 0.42, 2.1
-# How far apart clusters stand, and the pull to the middle: more down the page than across
-# it, since most screens are wider than tall.
-SPREAD, GRAVITY_X, GRAVITY_Y = 0.98, 0.006, 0.011
+ROOT_STEP, CHAIN_STEP, BRANCH_STEP, BRANCH_GROW, CONE_MAX = 0.42, 0.55, 0.75, 0.5, 1.3
+# How much of the circle a cluster's trees fan over (1 is all of it): less makes a comet.
+FAN = 0.5
+# How far apart clusters stand, and the pull to the middle: more down the page than across it,
+# since most screens are wider than tall.
+SPREAD, GRAVITY_X, GRAVITY_Y, PULL = 1.5, 0.0025, 0.0045, 0.006
 
 
 def layout(nodes, uses, users, cluster, n_clusters, height):
     """Each cluster is a burst. A declaration hangs from one declaration of its cluster that
-    uses it (the most immediate one); those nothing in the cluster uses sit around the
-    cluster's centre, and what they rest on fans outwards from them, a chain in a straight
-    line. Clusters that use one another lie near one another."""
+    uses it (the most immediate one); those nothing in the cluster uses make the cluster's
+    head, and what they rest on fans out from them to one side, a chain in a line. Clusters
+    stand apart, those that use one another nearer, each turned to point away from the middle."""
     n = len(nodes)
     name = [d["name"] for d in nodes]
     parent = [-1] * n
@@ -343,54 +345,55 @@ def layout(nodes, uses, users, cluster, n_clusters, height):
     for v, p in enumerate(parent):
         if p != -1:
             children[p].append(v)
-    # Subtree sizes, leaves first.
-    order = sorted(range(n), key=lambda v: height[v])
     size = [1] * n
-    for v in order:
+    for v in sorted(range(n), key=lambda v: height[v]):   # leaves first
         if parent[v] != -1:
             size[parent[v]] += size[v]
+    members = [[] for _ in range(n_clusters)]
+    for v in range(n):
+        members[cluster[v]].append(v)
     x = [0.0] * n
     y = [0.0] * n
     golden = math.pi * (3 - math.sqrt(5))
     for c in range(n_clusters):
-        roots = sorted((v for v in range(n) if cluster[v] == c and parent[v] == -1),
-                       key=lambda v: (size[v], name[v]))
+        roots = sorted((v for v in members[c] if parent[v] == -1), key=lambda v: (size[v], name[v]))
         spin = 2 * math.pi * unit(str(c), "spin")
         stack = []
         for k, r in enumerate(roots):
-            # The roots fill a disc: single declarations make its core, and the large trees
-            # stand at its rim, where what they rest on has room to fan out.
+            # The roots fill a disc, the head: single declarations make its core and the large
+            # trees stand at its rim. Every tree leans towards the cluster's one direction.
             rad = ROOT_STEP * math.sqrt(k + 0.35)
             ang = spin + k * golden
             x[r], y[r] = rad * math.cos(ang), rad * math.sin(ang)
-            stack.append((r, ang))
+            stack.append((r, FAN * math.remainder(ang, 2 * math.pi)))
         while stack:
             p, direction = stack.pop()
             kids = sorted(children[p], key=lambda v: (-size[v], name[v]))
             if not kids:
                 continue
             k = len(kids)
-            cone = 0.0 if k == 1 else min(CONE_MAX, 0.45 + 0.3 * math.sqrt(k))
+            cone = 0.0 if k == 1 else min(CONE_MAX, 0.22 + 0.2 * math.sqrt(k))
             # The largest subtrees take the middle of the cone, smaller ones alternate outwards.
             slots = sorted(range(k), key=lambda s: abs(s - (k - 1) / 2))
             for rank, v in enumerate(kids):
-                s = slots[rank]
-                off = 0.0 if k == 1 else cone * (s / (k - 1) - 0.5)
-                wobble = (unit(name[v], "angle") - 0.5) * (0.5 if k == 1 else 0.5 * cone / k)
+                off = 0.0 if k == 1 else cone * (slots[rank] / (k - 1) - 0.5)
+                wobble = (unit(name[v], "angle") - 0.5) * (0.4 if k == 1 else 0.5 * cone / k)
                 a = direction + off + wobble
                 reach = CHAIN_STEP if k == 1 else BRANCH_STEP + BRANCH_GROW * math.log1p(size[v])
                 length = reach * (0.75 + 0.5 * unit(name[v], "len"))
                 x[v] = x[p] + length * math.cos(a)
                 y[v] = y[p] + length * math.sin(a)
                 stack.append((v, a))
-    # Each cluster's extent, then where the clusters go.
-    members = [[] for _ in range(n_clusters)]
-    for v in range(n):
-        members[cluster[v]].append(v)
+    # Centre each cluster on its centre of mass and measure how far it reaches.
     radius = []
-    for c in range(n_clusters):
-        rs = sorted(math.hypot(x[v], y[v]) for v in members[c]) or [1.0]
-        radius.append(max(1.5, rs[int(0.8 * (len(rs) - 1))]))
+    for ms in members:
+        mx, my = sum(x[v] for v in ms) / len(ms), sum(y[v] for v in ms) / len(ms)
+        for v in ms:
+            x[v] -= mx
+            y[v] -= my
+        rs = sorted(math.hypot(x[v], y[v]) for v in ms)
+        radius.append(max(1.5, rs[int(0.95 * (len(rs) - 1))]))
+    # Where the clusters go: those that use one another attract, and none may crowd another.
     weight = Counter()
     for v in range(n):
         for w in uses[v]:
@@ -403,14 +406,14 @@ def layout(nodes, uses, users, cluster, n_clusters, height):
         r = 1.9 * scale * math.sqrt(c)
         cx[c], cy[c] = r * math.cos(c * golden), r * math.sin(c * golden)
     top = max(weight.values(), default=1)
-    for step in range(600):
-        cool = 1 - step / 600
+    for step in range(700):
+        cool = 1 - step / 700
         fx = [0.0] * n_clusters
         fy = [0.0] * n_clusters
         for (a, b), wt in weight.items():
             dx, dy = cx[b] - cx[a], cy[b] - cy[a]
             d = math.hypot(dx, dy) or 1e-9
-            pull = 0.02 * (wt / top) ** 0.5 * max(0.0, d - (radius[a] + radius[b]))
+            pull = PULL * (wt / top) ** 0.5 * max(0.0, d - SPREAD * (radius[a] + radius[b]))
             fx[a] += pull * dx / d; fy[a] += pull * dy / d
             fx[b] -= pull * dx / d; fy[b] -= pull * dy / d
         for a in range(n_clusters):
@@ -427,9 +430,12 @@ def layout(nodes, uses, users, cluster, n_clusters, height):
         for c in range(n_clusters):
             cx[c] += fx[c] * (0.35 + 0.65 * cool)
             cy[c] += fy[c] * (0.35 + 0.65 * cool)
-    for v in range(n):
-        x[v] += cx[cluster[v]]
-        y[v] += cy[cluster[v]]
+    # Turn each cluster to point away from the middle of the map, with a lean of its own.
+    for c, ms in enumerate(members):
+        turn = math.atan2(cy[c], cx[c]) + (unit(str(c), "lean") - 0.5) * 1.5
+        cos, sin = math.cos(turn), math.sin(turn)
+        for v in ms:
+            x[v], y[v] = cx[c] + x[v] * cos - y[v] * sin, cy[c] + x[v] * sin + y[v] * cos
     return x, y, cx, cy, radius, parent
 
 
@@ -453,15 +459,27 @@ def oklch(l: float, c: float, h: float) -> str:
     return "#%02x%02x%02x" % tuple(out)
 
 
-def palette(k: int, dark: bool) -> list[str]:
-    """`k` colours that stay apart: hues by the golden angle, lightness and chroma in turn."""
+# Hues of cut stones: sapphire, teal, amethyst, emerald, garnet, topaz, rose, lapis, peridot,
+# amber, violet, aquamarine.
+JEWELS = (255, 195, 305, 155, 25, 80, 350, 230, 125, 55, 285, 175)
+
+
+def palette(labels: list[str], dark: bool) -> list[str]:
+    """A colour for each cluster. Clusters of one directory share a stone's hue and differ a
+    little in hue and in depth, so that the map has a few families of colour, not a rainbow."""
+    family: dict[str, int] = {}
+    met = Counter()
     out = []
-    for i in range(k):
-        hue = (28 + i * 137.508) % 360
+    for label in labels:
+        head = label.split(" · ")[0]
+        f = family.setdefault(head, len(family))
+        j = met[head]
+        met[head] += 1
+        hue = (JEWELS[f % len(JEWELS)] + ((j * 2) % 5 - 2) * 8) % 360
         if dark:
-            out.append(oklch((0.80, 0.72, 0.86)[i % 3], (0.15, 0.17, 0.12)[i % 3], hue))
+            out.append(oklch((0.78, 0.70, 0.85)[j % 3], (0.105, 0.12, 0.08)[j % 3], hue))
         else:
-            out.append(oklch((0.62, 0.52, 0.70)[i % 3], (0.19, 0.17, 0.15)[i % 3], hue))
+            out.append(oklch((0.55, 0.46, 0.63)[j % 3], (0.12, 0.13, 0.10)[j % 3], hue))
     return out
 
 
@@ -533,9 +551,9 @@ def build(root: Path, decls: list[dict], headline: list[str], title: str | None,
         "headline": heads, "star": star, "chain": chain,
         "kinds": kinds, "modules": modules, "sources": [src_of[m] for m in modules],
         "clusters": [{"label": labels[c], "size": sizes[c], "used": used_in[c],
-                      "x": round(cx[c], 2), "y": round(cy[c], 2), "r": round(radius[c], 2)}
+                      "lx": round(cx[c], 2), "ly": round(cy[c], 2), "r": round(radius[c], 2)}
                      for c in range(len(labels))],
-        "palette": {"light": palette(len(labels), False), "dark": palette(len(labels), True)},
+        "palette": {"light": palette(labels, False), "dark": palette(labels, True)},
         "name": shown,
         "private": [1 if nm != names[i] else 0 for i, nm in enumerate(shown)],
         "kind": [kinds.index(d["kind"]) for d in nodes],
