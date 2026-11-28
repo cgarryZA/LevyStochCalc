@@ -16,8 +16,10 @@ CDN). The first `--headline` is starred; with none, the theorems nothing uses th
 most are taken.
 
 This is a prototype, kept here because this library is the first it maps. It is meant to move
-into [MachineChecked](https://github.com/cgarryZA/MachineChecked), where the plan and its
-tickets are.
+into MachineChecked: the plan and its tickets are
+[cgarryZA/MachineChecked#810](https://github.com/cgarryZA/MachineChecked/issues/810), and the
+website's side is
+[cgarryZA/machinechecked.org#68](https://github.com/cgarryZA/machinechecked.org/issues/68).
 
 ## How it works
 
