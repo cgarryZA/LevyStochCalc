@@ -12,8 +12,12 @@ open Lean Meta
 
 namespace AtlasProbe
 
-/-- The kind of a declaration, in the words a reader would use. -/
-def kindOf (env : Environment) (n : Name) : ConstantInfo → String
+/-- The kind of a declaration, in the words a reader would use. A structure's field is a
+projection whether it holds data, when Lean makes it a definition, or a proof, when Lean makes
+it a theorem. -/
+def kindOf (env : Environment) (n : Name) (ci : ConstantInfo) : String :=
+  if (env.getProjectionFnInfo? n).isSome then "projection" else
+  match ci with
   | .thmInfo _ => "theorem"
   | .axiomInfo _ => "axiom"
   | .opaqueInfo _ => "opaque"
@@ -23,8 +27,7 @@ def kindOf (env : Environment) (n : Name) : ConstantInfo → String
   | .inductInfo _ =>
     if isClass env n then "class" else if isStructure env n then "structure" else "inductive"
   | .defnInfo _ =>
-    if (env.getProjectionFnInfo? n).isSome then "projection"
-    else if Meta.isInstanceCore env n then "instance"
+    if Meta.isInstanceCore env n then "instance"
     else if getReducibilityStatusCore env n == .reducible then "abbrev"
     else "def"
 
