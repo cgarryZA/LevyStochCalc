@@ -55,11 +55,12 @@ jobs:
         run: lake build --rehash LevyStochCalc LevyStochCalcExamples
 
       # The headline theorems are pinned symbols of `tools/import_contract.md`; the first is
-      # the one the map stars.
+      # the one the map stars. The map's data is published beside the page: the pages of the
+      # libraries built on this one fetch it to show this map beside their own.
       - name: Write the atlas
         run: |
           mkdir -p _site
-          python3 tools/atlas/atlas.py --out _site/index.html \
+          python3 tools/atlas/atlas.py --out _site/index.html --data _site/atlas-data.json \
             --title "Lévy stochastic calculus in Lean" \
             --headline itoLevyFormula_general \
             --headline exists_unique_solvesBSDEJ \

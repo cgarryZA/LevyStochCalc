@@ -2,9 +2,11 @@
 The Lean side of the atlas: one JSON line for every declaration of the project.
 
 `atlas.py` prepends the `import` lines of the project's libraries and compiles this file with
-`lake env lean`, so it sees the built project exactly as Lake does. It reads two environment
-variables: `ATLAS_ROOTS` (comma-separated first components of the project's module names) and
-`ATLAS_OUT` (the file to write).
+`lake env lean`, so it sees the built project exactly as Lake does. It reads `ATLAS_ROOTS`
+(comma-separated first components of the project's module names), `ATLAS_OUT` (the file to
+write) and, optionally, `ATLAS_NEAR` (first components of the module names of the libraries
+the project builds on whose maps are published: the constants of those that a declaration
+mentions are named, so that the two maps can be joined).
 -/
 open Lean Meta
 
@@ -39,13 +41,29 @@ def valueConsts : ConstantInfo → Array Name
 def cut (s : String) (n : Nat) : String :=
   if s.length > n then (s.take n).toString ++ " …" else s
 
-def record (inScope : Name → Bool) (n : Name) (ci : ConstantInfo) : MetaM Json := do
+/-- The module a constant is declared in. -/
+def moduleOf (env : Environment) (n : Name) : Name :=
+  match env.getModuleIdxFor? n with
+  | some i => env.header.moduleNames[i.toNat]!
+  | none => Name.anonymous
+
+/-- A constant of a library the project builds on: enough to tell whether someone wrote it. -/
+def nearRecord (n : Name) (ci : ConstantInfo) : MetaM Json := do
+  let env ← getEnv
+  let ranges ← findDeclarationRangesCore? n
+  return Json.mkObj [
+    ("near", true), ("name", n.toString), ("kind", kindOf env n ci),
+    ("module", (moduleOf env n).toString),
+    ("line", match ranges with | some r => toJson r.range.pos.line | none => Json.null)]
+
+def record (inScope near : Name → Bool) (n : Name) (ci : ConstantInfo) : MetaM Json := do
   let env ← getEnv
   let ranges ← findDeclarationRangesCore? n
   let internal := n.isInternalDetail || isAuxRecursor env n || isNoConfusion env n
   let st := ci.type.getUsedConstants
   let va := valueConsts ci
   let ours (a : Array Name) := toJson ((a.filter inScope).map toString)
+  let theirs (a : Array Name) := toJson ((a.filter near).map toString)
   let others (a : Array Name) := (a.filter (fun c => !inScope c)).size
   -- Only a declaration someone wrote is printed: its signature and its docstring.
   let written := ranges.isSome && !internal
@@ -54,32 +72,40 @@ def record (inScope : Name → Bool) (n : Name) (ci : ConstantInfo) : MetaM Json
        catch _ => pure "")
     else pure ""
   let doc ← if written then (do pure ((← findDocString? env n).getD "")) else pure ""
-  let module := match env.getModuleIdxFor? n with
-    | some i => env.header.moduleNames[i.toNat]!
-    | none => Name.anonymous
   return Json.mkObj [
-    ("name", n.toString), ("kind", kindOf env n ci), ("module", module.toString),
+    ("name", n.toString), ("kind", kindOf env n ci), ("module", (moduleOf env n).toString),
     ("line", match ranges with | some r => toJson r.range.pos.line | none => Json.null),
     ("end_line", match ranges with | some r => toJson r.range.endPos.line | none => Json.null),
     ("internal", internal), ("sig", sig), ("doc", cut doc 1200),
     ("statement_uses", ours st), ("value_uses", ours va),
+    ("statement_near", theirs st), ("value_near", theirs va),
     ("statement_external", others st), ("value_external", others va),
     ("sorry", (st ++ va).contains ``sorryAx)]
 
 def run : MetaM Unit := do
-  let roots := ((← IO.getEnv "ATLAS_ROOTS").getD "").splitOn "," |>.map (·.toName)
+  let names (key : String) : IO (List Name) := do
+    return (((← IO.getEnv key).getD "").splitOn ",").filter (· ≠ "") |>.map (·.toName)
+  let roots ← names "ATLAS_ROOTS"
+  let nearRoots ← names "ATLAS_NEAR"
   let some out ← IO.getEnv "ATLAS_OUT" | throwError "ATLAS_OUT is not set"
   let env ← getEnv
+  -- One flag for each module, worked out once: the tests below are made a million times.
   let inRoots := env.header.moduleNames.map fun m => roots.contains m.getRoot
+  let inNear := env.header.moduleNames.map fun m => nearRoots.contains m.getRoot
   let inScope (n : Name) : Bool := match env.getModuleIdxFor? n with
     | some i => inRoots[i.toNat]!
+    | none => false
+  let near (n : Name) : Bool := match env.getModuleIdxFor? n with
+    | some i => inNear[i.toNat]!
     | none => false
   let h ← IO.FS.Handle.mk out .write
   let mut count := 0
   for (n, ci) in env.constants.map₁.toList do
     if inScope n then
-      h.putStrLn (← record inScope n ci).compress
+      h.putStrLn (← record inScope near n ci).compress
       count := count + 1
+    else if near n then
+      h.putStrLn (← nearRecord n ci).compress
   h.flush
   IO.println s!"atlas probe: {count} declarations"
 
