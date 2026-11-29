@@ -16,6 +16,10 @@ and its value mention. From those it computes, with the standard library only,
 
 and writes them into `viewer.html` as one self-contained page.
 
+A library that builds on another whose map is published can say so (`--neighbour`): its page
+then offers to show that map beside its own, joined by the uses from one to the other, which
+are recorded by name. `--compose` writes a page of several published maps side by side.
+
 Dependencies are the constants Lean's terms mention. They say nothing about whether a declaration
 states what a paper states.
 """
@@ -90,13 +94,13 @@ def lake_libraries(root: Path, only: list[str] | None = None) -> list[tuple[list
     return libs
 
 
-def run_probe(root: Path, libs, out: Path) -> None:
+def run_probe(root: Path, libs, out: Path, near: list[str]) -> None:
     imports = [m for roots, _ in libs for m in roots]
     with tempfile.TemporaryDirectory() as tmp:
         probe = Path(tmp) / "AtlasProbe.lean"
         probe.write_text("".join(f"import {m}\n" for m in imports)
                          + (HERE / "AtlasProbe.lean").read_text())
-        env = dict(os.environ, ATLAS_OUT=str(out),
+        env = dict(os.environ, ATLAS_OUT=str(out), ATLAS_NEAR=",".join(near),
                    ATLAS_ROOTS=",".join(sorted({m.split(".")[0] for m in imports})))
         subprocess.run(["lake", "env", "lean", str(probe)], cwd=root, env=env, check=True)
 
@@ -124,10 +128,25 @@ def is_written(d: dict) -> bool:
     return not any(GENERATED.match(c) for c in public(d["name"]).split("."))
 
 
-def fold(decls: list[dict]):
+def near_owners(near: list[dict]) -> dict[str, str]:
+    """For each constant of a library this one builds on, the declaration someone wrote that it
+    is or belongs to, by the rule `fold` uses within the project."""
+    written = {d["name"] for d in near if is_written(d)}
+    out = {}
+    for d in near:
+        parts = d["name"].split(".")
+        for k in range(len(parts), 0, -1):
+            if ".".join(parts[:k]) in written:
+                out[d["name"]] = ".".join(parts[:k])
+                break
+    return out
+
+
+def fold(decls: list[dict], theirs: dict[str, str]):
     """The written declarations, and for each the written declarations its statement and its
-    value use. A constant that is not written belongs to the nearest written declaration its
-    name extends (`foo._proof_1` to `foo`, `Foo.mk` to `Foo`); one that belongs to none is
+    value use, then the declarations of the libraries near it (`theirs`, from `near_owners`)
+    that they use. A constant that is not written belongs to the nearest written declaration
+    its name extends (`foo._proof_1` to `foo`, `Foo.mk` to `Foo`); one that belongs to none is
     looked through."""
     by_name = {d["name"]: d for d in decls}
     nodes = [d for d in decls if is_written(d)]
@@ -160,8 +179,13 @@ def fold(decls: list[dict]):
         memo[name] = out
         return out
 
+    def near(d: dict, key: str) -> set[str]:
+        return {theirs[c] for c in d.get(key, ()) if c in theirs}
+
     st = [set() for _ in nodes]
     va = [set() for _ in nodes]
+    near_st = [near(d, "statement_near") for d in nodes]
+    near_va = [near(d, "value_near") for d in nodes]
     for i, d in enumerate(nodes):
         for c in d["statement_uses"]:
             st[i] |= resolve(c)
@@ -172,14 +196,16 @@ def fold(decls: list[dict]):
             continue
         d = by_name[name]
         # A structure's fields are part of its statement; a proof's auxiliary lemmas of its proof.
-        target = st if d["kind"] in FOLDED_KINDS else va
+        folded = d["kind"] in FOLDED_KINDS
         for c in d["statement_uses"] + d["value_uses"]:
-            target[i] |= resolve(c)
+            (st if folded else va)[i] |= resolve(c)
+        (near_st if folded else near_va)[i] |= near(d, "statement_near") | near(d, "value_near")
         nodes[i]["sorry"] = nodes[i]["sorry"] or d["sorry"]
     for i in range(len(nodes)):
         st[i].discard(i)
         va[i] -= st[i] | {i}
-    return nodes, st, va
+        near_va[i] -= near_st[i]
+    return nodes, st, va, near_st, near_va
 
 
 # ---------------------------------------------------------------------------------------------
@@ -543,9 +569,17 @@ def palette(labels: list[str], dark: bool) -> list[str]:
 
 
 def build(root: Path, libs, decls: list[dict], headline: list[str], title: str | None,
-          target: int) -> dict:
-    nodes, st, va = fold(decls)
+          target: int, neighbours: list[tuple[str, str]]) -> dict:
+    theirs = [d for d in decls if d.get("near")]
+    decls = [d for d in decls if not d.get("near")]
+    nodes, st, va, near_st, near_va = fold(decls, near_owners(theirs))
     n = len(nodes)
+    # The declarations of neighbouring libraries that this one uses, by name: a page that shows
+    # both maps joins them on these.
+    root_of = {d["name"]: d["module"].split(".")[0] for d in theirs}
+    near_names = sorted(set().union(*near_st, *near_va))
+    near_roots = sorted({root_of[nm] for nm in near_names})
+    near_index = {nm: k for k, nm in enumerate(near_names)}
     uses = [sorted(st[i] | va[i]) for i in range(n)]
     users = [[] for _ in range(n)]
     for i, us in enumerate(uses):
@@ -602,6 +636,14 @@ def build(root: Path, libs, decls: list[dict], headline: list[str], title: str |
         "schema": "atlas-prototype@1",
         "title": title or main_root,
         "project": main_root,
+        "roots": sorted({d["module"].split(".")[0] for d in nodes}),
+        "neighbours": [{"root": r, "url": u} for r, u in neighbours],
+        "outside": {"roots": near_roots,
+                    "names": [public(nm) for nm in near_names],
+                    "of": [near_roots.index(root_of[nm]) for nm in near_names],
+                    "uses": [[i, sorted(near_index[nm] for nm in near_st[i] | near_va[i]),
+                              sorted(near_index[nm] for nm in near_st[i])]
+                             for i in range(n) if near_st[i] or near_va[i]]},
         "repo": {"url": remote if remote.startswith("https://") else "",
                  "sha": git(root, "rev-parse", "HEAD")},
         "counts": {"declarations": n, "dependencies": sum(len(u) for u in uses),
@@ -687,34 +729,55 @@ def main() -> None:
     ap.add_argument("--lib", action="append", default=[],
                     help="map only this lean_lib (repeat; all of them when not given)")
     ap.add_argument("--clusters", type=int, default=28)
+    ap.add_argument("--neighbour", action="append", default=[], metavar="ROOT=URL",
+                    help="a library this one builds on, by the first component of its module "
+                         "names, and where its atlas data is published (repeat); the page can "
+                         "then show that library's map beside this one")
+    ap.add_argument("--compose", action="append", default=[], metavar="URL",
+                    help="write a page of several published maps side by side, from the "
+                         "address of each one's atlas data (repeat); no project is read")
     a = ap.parse_args()
+    if a.compose:
+        data = {"schema": "atlas-compose@1", "title": a.title or "Atlas", "project": "Combined",
+                "compose": a.compose}
+        write_page(a.out, data)
+        print(f"atlas: {len(a.compose)} maps side by side -> {a.out}")
+        return
+    neighbours = [tuple(nb.split("=", 1)) for nb in a.neighbour]
+    if any(len(nb) != 2 for nb in neighbours):
+        sys.exit("atlas: --neighbour takes ROOT=URL")
     root = a.project.resolve()
     libs = lake_libraries(root, a.lib)
     if a.decls:
         path = a.decls
     else:
         path = a.keep_decls or Path(tempfile.mkstemp(suffix=".jsonl")[1])
-        run_probe(root, libs, path)
+        run_probe(root, libs, path, [r for r, _ in neighbours])
     decls = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-    data = build(root, libs, decls, a.headline, a.title, a.clusters)
-    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    data = build(root, libs, decls, a.headline, a.title, a.clusters, neighbours)
     if a.data:
-        a.data.write_text(text)
+        a.data.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    write_page(a.out, data)
+    c = data["counts"]
+    print(f"atlas: {c['declarations']} declarations, {c['dependencies']} dependencies, "
+          f"{len(data['clusters'])} clusters, {c['unused']} unused by the headline theorems, "
+          f"{len(data['outside']['names'])} declarations of neighbouring libraries used "
+          f"-> {a.out}")
+
+
+def write_page(out: Path, data: dict) -> None:
+    """`viewer.html` with the data written into it, as a whole document."""
+    text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     page = (HERE / "viewer.html").read_text()
     marker = "/*ATLAS_DATA*/null"
     if marker not in page:
         sys.exit("viewer.html has no data marker")
     page = page.replace("<title>Lean Atlas</title>", f"<title>{data['project']} Atlas</title>", 1)
-    # `viewer.html` is the page's content; a browser wants a whole document around it.
-    a.out.write_text(
+    out.write_text(
         '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         "</head>\n<body>\n" + page.replace(marker, text.replace("</", "<\\/"), 1)
         + "</body>\n</html>\n")
-    c = data["counts"]
-    print(f"atlas: {c['declarations']} declarations, {c['dependencies']} dependencies, "
-          f"{len(data['clusters'])} clusters, {c['unused']} unused by the headline theorems "
-          f"-> {a.out}")
 
 
 if __name__ == "__main__":

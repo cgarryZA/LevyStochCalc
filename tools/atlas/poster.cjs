@@ -2,11 +2,13 @@
 // A still image of the atlas, for a paper, a talk or a web page.
 //
 //   node tools/atlas/poster.cjs atlas.html poster.png [--width 1600] [--height 900] [--scale 2]
-//                                                     [--theme dark|light] [--bare] [--apart]
+//                                           [--theme dark|light] [--bare] [--apart] [--with all]
 //
 // It opens the page in its presentation view (the map and a caption; `--bare` leaves the
-// caption out; `--apart` spreads the clusters) in headless Chromium and saves what it shows. It needs Playwright
-// (`npm install playwright`). The first argument may be a file or an address.
+// caption out; `--apart` spreads the clusters; `--with all`, or `--with` and names, shows the
+// libraries it builds on beside it) in headless Chromium and saves what it shows. It needs
+// Playwright (`npm install playwright`). The first argument may be a file or an address; a page
+// that fetches other maps has to be given by its address.
 const { chromium } = require("playwright");
 const { resolve } = require("node:path");
 
@@ -20,14 +22,15 @@ if (bareAt >= 0) args.splice(bareAt, 1);
 const apartAt = args.indexOf("--apart");
 if (apartAt >= 0) args.splice(apartAt, 1);
 const width = +flag("width", 1600), height = +flag("height", 900), scale = +flag("scale", 2);
-const theme = flag("theme", "dark");
+const theme = flag("theme", "dark"), beside = flag("with", "");
 const [page, out] = args;
 if (!page || !out) {
-  console.error("usage: poster.cjs PAGE OUT.png [--width N] [--height N] [--scale N] [--theme dark|light] [--bare] [--apart]");
+  console.error("usage: poster.cjs PAGE OUT.png [--width N] [--height N] [--scale N] [--theme dark|light] [--bare] [--apart] [--with all]");
   process.exit(2);
 }
 const address = (/^https?:/.test(page) ? page : "file://" + resolve(page))
-  + `?present${bareAt >= 0 ? "=bare" : ""}&theme=${theme}${apartAt >= 0 ? "&view=apart" : ""}`;
+  + `?present${bareAt >= 0 ? "=bare" : ""}&theme=${theme}${apartAt >= 0 ? "&view=apart" : ""}`
+  + (beside ? "&with=" + encodeURIComponent(beside) : "");
 
 (async () => {
   const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });

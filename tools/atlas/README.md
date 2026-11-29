@@ -19,8 +19,49 @@ library get their maps from this copy of the tool.
 
 The `Atlas` workflow (`.github/workflows/atlas.yml`) runs the same command after CI has passed
 on `master` and publishes the page with GitHub Pages at
-<https://cgarryza.github.io/LevyStochCalc/>. On any other branch a change under `tools/atlas/`
-builds the page and keeps it as an artifact of the run.
+<https://cgarryza.github.io/LevyStochCalc/>, with the map's data beside it as
+`atlas-data.json` (`--data`). On any other branch a change under `tools/atlas/` builds the
+page and keeps it as an artifact of the run.
+
+## Several libraries
+
+Every library has a map of its own, made in its own repository. A library that builds on
+another names it:
+
+```sh
+python3 atlas.py --lib MVFBSDEJ --out index.html --data atlas-data.json \
+  --neighbour LevyStochCalc=https://cgarryza.github.io/LevyStochCalc/atlas-data.json
+```
+
+`LevyStochCalc` is the first component of the other library's module names, and the address
+is where that library publishes its map's data. The page then has a libraries button: it
+fetches the other map and shows it beside this one, whole, as that library's own page shows it,
+with a thread for every use from one library to the other. Each map can be hidden again. A
+library met this way may name libraries of its own, which the button then offers too.
+`?with=all` in the address (or `?with=` and names) opens the page with them shown.
+
+```sh
+python3 atlas.py --compose URL --compose URL --compose URL --title "…" --out index.html
+```
+
+writes a page of several published maps side by side, each as much the page's own as the
+others. It reads no project and needs no Lean: it is the viewer and a list of addresses.
+
+- **How the maps are joined.** The probe names, for each declaration, the declarations of the
+  neighbouring libraries it mentions (folded by the rule used within a library), and the page
+  looks each name up in the other map. The two maps are made separately, so they may be of
+  different revisions: a name the other map does not have gets no thread, and the libraries
+  panel says how many there are. Nothing is joined to a library whose map is not on the page.
+- **Where a map goes.** The page's own map stays where it is. Each further one is put against
+  a map that is there, clear of the others, as near the first as there is room; the second
+  goes to the left.
+- **What is counted across libraries.** What a declaration uses and what uses it, everything
+  it depends on and everything that depends on it, and the steps from a headline theorem: with
+  a library shown beside the page's own, steps are counted from the page's own headline
+  theorems, so *Grey unused* shows how far those theorems reach into the other library.
+  *Depth* stays the longest chain within a declaration's own library.
+- **What does not change.** A library's map is drawn the same with another beside it: the
+  sizes of its points and the faintness of its threads count the uses within the library.
 
 This is a prototype, kept here because this library is the first it maps. It is meant to move
 into MachineChecked: the plan and its tickets are
@@ -32,9 +73,9 @@ website's side is
 
 | File | What |
 |---|---|
-| `AtlasProbe.lean` | compiled against the built project with `lake env lean`; writes one JSON line for every constant of the project's libraries: kind, module, source lines, signature, docstring, and the project constants its statement and its value mention |
+| `AtlasProbe.lean` | compiled against the built project with `lake env lean`; writes one JSON line for every constant of the project's libraries: kind, module, source lines, signature, docstring, and the project constants its statement and its value mention (and, for the libraries named as neighbours, which of their constants) |
 | `atlas.py` | standard library only: folds compiler-generated constants into the declarations they belong to, makes the clusters, computes the measures and the positions, and writes the page |
-| `viewer.html` | the page: a WebGL map (deck.gl) with search, three colourings, and a card for the chosen declaration |
+| `viewer.html` | the page: a WebGL map (deck.gl) with search, three colourings, a card for the chosen declaration, and the maps of neighbouring libraries on request |
 | `poster.cjs` | a still image of the map, for a paper, a talk or a web page (needs Playwright) |
 
 **Declarations.** A constant counts as a declaration when it has source lines of its own and
@@ -77,9 +118,11 @@ once the reader has zoomed in, the names of the declarations in view. The title 
 search, the colourings and the list of clusters open from the row of tools under it.
 
 Brightness follows the zoom. The opacities were chosen with the map at about 7.5 pixels to a
-unit; seen from further off (a phone, or zoomed out) the same marks share fewer pixels and
-their light would pile up into white, so threads, points and halos are each dimmed by how much
-they crowd, and fewer cluster labels are shown when the map itself is small.
+unit; seen from further off (a phone, zoomed out, or several libraries at once) the same marks
+share fewer pixels and their light would pile up into white, so threads, points and halos are
+each dimmed by how much they crowd, and fewer cluster labels are shown when the map itself is
+small. A thread from one library to another is long and one of thousands, so it is drawn
+fainter still, by its length and by how much the declaration it ends at is used.
 
 - `E`, or the arrows button, spreads the clusters apart and brings them back. The bursts, the
   labels and the view move together; the faint threads between clusters fade out for the move
@@ -94,7 +137,7 @@ they crowd, and fewer cluster labels are shown when the map itself is small.
 - `?present` in the address opens the page that way, `?present=bare` without the caption,
   `?view=apart` with the clusters spread, and `?theme=light` in the light variant.
 - `node tools/atlas/poster.cjs atlas.html poster.png` saves that view as a 3200 × 1800 image
-  (`--width`, `--height`, `--scale`, `--theme light`, `--bare`, `--apart`).
+  (`--width`, `--height`, `--scale`, `--theme light`, `--bare`, `--apart`, `--with all`).
 
 ## What it does not say
 
@@ -109,4 +152,6 @@ a library's other results, its examples and its API are unused by any five theor
 - The probe prints every signature, which takes a few minutes on a cold file cache.
 - Everything is sent to the browser in one file: fine for thousands of declarations, not for
   hundreds of thousands.
+- A map is joined to another by name, across revisions that may differ; the page counts the
+  names it could not find and does not say which revision either map is of.
 - Docstrings are shown as text: `code` and `**bold**` are rendered, mathematics is not.
