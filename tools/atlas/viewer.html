@@ -37,7 +37,10 @@ body { margin: 0; background: var(--sky); color: var(--ink); font: 12.5px/1.45 v
 .l-cluster { font: 500 9px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; }
 .l-star { font: 600 13.5px/1 var(--serif); color: var(--gold); letter-spacing: .005em; }
 .l-name { font: 400 9.5px/1 var(--mono); color: var(--ink-2); }
-.l-lib { font: 400 15px/1 var(--serif); color: var(--ink-2); }
+.l-lib { font: 400 16px/1 var(--serif); color: var(--ink); }
+.l-libn { font: 500 9px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
+#labels .l-lib, #labels .l-libn { pointer-events: auto; cursor: pointer; }
+#labels .l-lib:hover { color: var(--gold); }
 :focus-visible { outline: 1.5px solid var(--gold); outline-offset: 2px; }
 
 /* The title and its tools */
@@ -101,9 +104,10 @@ h1 { font: 400 23px/1.14 var(--serif); margin: 0; letter-spacing: -.005em; text-
   color: var(--ink-3); margin: 12px 0 5px 4px; }
 #clusters .lib-head:first-child { margin-top: 0; }
 #libs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-#libs button { all: unset; box-sizing: border-box; width: 100%; display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 6px;
-  border-radius: 5px; cursor: pointer; color: var(--ink-2); }
+#libs li { display: grid; grid-template-columns: 26px minmax(0, 1fr); align-items: start; }
+#libs button { all: unset; box-sizing: border-box; border-radius: 5px; cursor: pointer; color: var(--ink-2); }
+#libs .eye { width: 26px; height: 29px; display: grid; place-items: center; }
+#libs .go { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 6px; }
 #libs button:hover { background: var(--wash); color: var(--ink); }
 #libs button:focus-visible { outline: 1.5px solid var(--gold); }
 #libs button:disabled { opacity: .5; cursor: progress; }
@@ -150,6 +154,12 @@ a.src:hover { text-decoration: underline; }
 .names li { display: flex; gap: 7px; align-items: baseline; }
 .names i { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .names small { color: var(--ink-3); font: 10px var(--sans); white-space: nowrap; }
+.names .star { color: var(--gold); }
+.names.wide { max-height: none; gap: 9px; }
+.names.wide li { display: grid; gap: 2px; }
+.names.wide button { font: 13.5px/1.3 var(--serif); color: var(--ink); }
+#detail h2.lib { font: 400 19px/1.2 var(--serif); }
+#detail .label { margin-top: 16px; }
 .foot { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--line); display: flex;
   justify-content: space-between; gap: 12px; color: var(--ink-3); font-size: 10.5px; }
 .foot button { all: unset; cursor: pointer; color: var(--ink-2); white-space: nowrap; }
@@ -365,7 +375,7 @@ function shelf() {
 let PAGE;
 try {
   const first = INLINE || await load("atlas-data.json");
-  PAGE = { title: first.title, project: first.project };
+  PAGE = { title: first.title, project: first.project, explore: Array.isArray(first.compose) };
   if (Array.isArray(first.compose)) (await Promise.all(first.compose.map(load))).forEach((X, k) => adopt(X, first.compose[k], true));
   else adopt(first, "", true);
   // `?with=all`, or `?with=` and names: the page opens with those libraries beside its own.
@@ -390,6 +400,7 @@ let dist = new Int32Array(0), prev = new Int32Array(0);     // steps from a head
 let allIds = [], treeEdges = [], webEdges = [], webFade = [], bridgeEdges = [], bridgeFade = [], BOUNDS = [];
 let labelOrder = [];      // the clusters shown, the largest of each library first
 let within = new Uint32Array(0);      // how many declarations of its own library use each one
+let cross = [], inner = [];           // library to library: the uses and the declarations used; and the uses within each
 let nShown = 0, nEdges = 0, nUnused = 0, maxDist = 0, maxHeight = 0, usedIn = [], stamp = 0;
 function reach(start, adj) {
   const parent = new Map([[start, -1]]); const q = [start];
@@ -432,6 +443,14 @@ function derive() {
   }
   nShown = allIds.length;
   if (LIBS.filter((L) => L.on).length > 1) for (const b of B) b[2] -= 5;      // room for each map's title
+  cross = LIBS.map(() => LIBS.map(() => null)); inner = LIBS.map(() => 0);
+  const met = LIBS.map(() => LIBS.map(() => new Set()));
+  for (const i of allIds) for (const j of uses[i]) {
+    const a = D.lib[i], b = D.lib[j];
+    if (a === b) { inner[a]++; continue; }
+    (cross[a][b] = cross[a][b] || { uses: 0, decls: 0 }).uses++;
+    met[a][b].add(j); cross[a][b].decls = met[a][b].size;
+  }
   BOUNDS = B;
   // A long thread, or one of the hundreds that end at a much-used declaration, is drawn fainter:
   // otherwise the hubs become searchlights.
@@ -443,7 +462,7 @@ function derive() {
 derive();
 
 // ---- state -------------------------------------------------------------------------------
-const S = { mode: "cluster", labels: true, edges: true, unused: false, chain: false, sel: -1, act: null, focus: -1,
+const S = { mode: "cluster", labels: true, edges: true, unused: false, chain: false, sel: -1, act: null, focus: -1, lib: -1,
             apart: query.get("view") === "apart" };
 let HL = null;      // { nodes: Set, edges: [[a, b]] } while something is highlighted
 
@@ -454,13 +473,26 @@ const RAMPS = {
            light: ["#8ccfc8", "#4fb0b8", "#2f8aa9", "#2c669b", "#2c4585", "#221f5a"] },
 };
 const theme = () => (document.documentElement.dataset.theme === "light" ? "light" : "dark");
+// On a page of several maps as equals, a library seen from far off is one thing: its
+// declarations take one colour, and only its name is written. As it comes to fill the screen it
+// takes its clusters' colours, and their names appear. `tone` is how near each library is, in
+// fifths: 0 while it is under half the screen across, 1 when it fills it.
+const LIBTONES = { dark: ["#8fb4ff", "#f1c27d", "#c9a3f3", "#7fdac7", "#f4a1b8", "#bcd98a", "#8fd3f2", "#eaa98b"],
+                   light: ["#3d5fba", "#a56a10", "#7c49b2", "#1d8876", "#b24867", "#5d7d1c", "#22769f", "#a7552e"] };
+let tone = [];
+function nearness() {
+  if (!PAGE.explore || LIBS.filter((L) => L.on).length < 2) return LIBS.map(() => 1);
+  const el = $("map"), side = Math.min(el.clientWidth, el.clientHeight), s = 2 ** view.zoom, a = S.apart ? 1 : 0;
+  return LIBS.map((L) => Math.round(5 * Math.max(0, Math.min(1, (2 * L.ring[a].r * s / side - 0.5) / 0.5))) / 5);
+}
+const far = (k) => tone[k] !== undefined && tone[k] < 0.4;
 let T = {};
 function readTheme() {
   const cs = getComputedStyle(document.documentElement);
   const v = (name) => cs.getPropertyValue(name).trim();
   const name = theme();
   T = { name, dark: name === "dark", ink: hex(v("--ink")), sky: hex(v("--sky")), sky2: hex(v("--sky-2")), gold: v("--gold"),
-        pal: D.palette[name].map(hex), dim: name === "dark" ? [70, 82, 104] : [190, 195, 204],
+        pal: D.palette[name].map(hex), dim: name === "dark" ? [70, 82, 104] : [190, 195, 204], lib: LIBTONES[name].map(hex),
         depth: RAMPS.depth[name].map(hex), chain: RAMPS.chain[name].map(hex) };
 }
 function ramp(stops, t) {
@@ -471,7 +503,8 @@ function baseColor(i) {
   if (!used[i] && (S.unused || S.mode === "depth")) return T.dim;
   if (S.mode === "depth") return ramp(T.depth, dist[i] / Math.max(1, maxDist));
   if (S.mode === "chain") return ramp(T.chain, D.height[i] / Math.max(1, maxHeight));
-  return T.pal[D.cluster[i]];
+  const c = T.pal[D.cluster[i]], k = D.lib[i], t = tone[k];
+  return t === undefined || t >= 1 ? c : mix(mix(T.lib[k % T.lib.length], c, 0.25), c, t);
 }
 // How strongly a declaration is drawn: all of it when highlighted, a trace of it when something
 // else is.
@@ -511,11 +544,10 @@ const FLAT = { depthCompare: "always" };
 const starIcon = () => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><path d="M32 5l7.6 17.6 19.1 1.8-14.4 12.7 4.2 18.7L32 46.1 15.5 55.8l4.2-18.7L5.3 24.4l19.1-1.8z" fill="${T.gold}"/></svg>`);
 
-function fit() {
-  const B = BOUNDS[S.apart ? 1 : 0];
+function fit(B = BOUNDS[S.apart ? 1 : 0]) {
   const el = $("map"), w = el.clientWidth, h = el.clientHeight, wide = w > 820;
   const show = document.body.classList.contains("present");
-  const padL = show ? 40 : wide ? 60 : 12, padR = show ? 40 : wide ? (S.sel >= 0 ? 380 : 40) : 12;
+  const padL = show ? 40 : wide ? 60 : 12, padR = show ? 40 : wide ? (S.sel >= 0 || S.lib >= 0 ? 380 : 40) : 12;
   const padT = show ? 40 : wide ? 40 : 130, padB = show ? 40 : 30;
   const fw = Math.max(120, w - padL - padR), fh = Math.max(120, h - padT - padB);
   const scale = Math.min(fw / (B[1] - B[0]), fh / (B[3] - B[2]));
@@ -546,9 +578,10 @@ function placeLabels() {
   }
   const shown = LIBS.filter((L) => L.on);
   if (shown.length > 1) for (const L of shown) {
-    const [tx, ty] = L.top[S.apart ? 1 : 0];
-    placed.push({ x: tx * s, y: ty * s, w: 7.6 * L.title.length, h: 18 });
-    out.push({ key: "L" + L.k, kind: "l-lib", text: L.title, lib: L, dx: null });
+    const [tx, ty] = L.top[S.apart ? 1 : 0], two = PAGE.explore;
+    placed.push({ x: tx * s, y: ty * s - (two ? 8 : 0), w: 8.2 * L.title.length, h: two ? 36 : 18 });
+    out.push({ key: "L" + L.k, kind: "l-lib", text: L.title, lib: L, dx: null, dy: two ? -16 : 0 });
+    if (two) out.push({ key: "N" + L.k, kind: "l-libn", text: `${fmt(L.to - L.from)} declarations`, lib: L, dx: null, dy: 2 });
   }
   for (const L of shown) {
     const i = L.star, [px, py] = goal(i), w = 7.4 * last[i].length + 8, x = px * s + 13 + w / 2, y = py * s;
@@ -560,7 +593,7 @@ function placeLabels() {
   let drawn = 0;
   labelOrder.forEach((k) => {
     const c = D.clusters[k];
-    if (S.focus >= 0 ? k !== S.focus : drawn >= most) return;
+    if (far(c.lib) || (S.focus >= 0 ? k !== S.focus : drawn >= most)) return;
     const w = 6.9 * c.label.length + 6, x = (S.apart ? c.lx2 : c.lx) * s, y = ((S.apart ? c.ly2 : c.ly) + 0.7 * c.r) * s;
     if (!free(x, y, w, 11)) return;
     placed.push({ x, y, w, h: 11 }); drawn++;
@@ -596,7 +629,7 @@ function setLabels() {
     const l = labelSet[k], c = l.cluster, m = l.lib && l.lib.top;
     const wx = m ? lerp(m[0][0], m[1][0], mixT) : c ? lerp(c.lx, c.lx2, mixT) : lerp(D.x[l.node], D.x2[l.node], mixT);
     const wy = m ? lerp(m[0][1], m[1][1], mixT) : c ? lerp(c.ly, c.ly2, mixT) + 0.7 * c.r : lerp(D.y[l.node], D.y2[l.node], mixT);
-    const x = (wx - cx) * s + w, y = (wy - cy) * s + h;
+    const x = (wx - cx) * s + w, y = (wy - cy) * s + h + (l.dy || 0);
     el.style.transform = l.dx === null ? `translate(calc(${x.toFixed(1)}px - 50%), calc(${y.toFixed(1)}px - 50%))`
                                        : `translate(${(x + l.dx).toFixed(1)}px, calc(${y.toFixed(1)}px - 50%))`;
   });
@@ -621,24 +654,26 @@ function layers() {
   const zin = depthIn(), lit = T.dark ? 1 : 0.8;
   const G = gains();
   drawnZoom = view.zoom;
+  tone = nearness();
+  const tk = tone.join();
   // Every other use, barely there: it is what ties the clusters together.
   if (S.edges && !HL) out.push(new deck.LineLayer({
     id: "web", data: webEdges, getSourcePosition: (e) => webEnd(e[0]), getTargetPosition: (e) => webEnd(e[1]),
     getColor: (e, { index }) => rgba(baseColor(e[0]),
       (webAt ? (T.dark ? 34 : 40) * webFade[index] : (T.dark ? 9 : 12)) * presence(e[0]) * presence(e[1])),
     getWidth: 0.6, widthUnits: "pixels", parameters: blend, opacity: webShown * G.thread, visible: webShown > 0,
-    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, webAt], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
+    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, webAt, tk], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
   if (S.edges && !HL && bridgeEdges.length) out.push(new deck.LineLayer({
     id: "bridge", data: bridgeEdges, getSourcePosition: (e) => webEnd(e[0]), getTargetPosition: (e) => webEnd(e[1]),
     getColor: (e, { index }) => rgba(baseColor(e[0]), Math.min(255, FINE * bridgeAlpha(e, index))),
     getWidth: 0.6, widthUnits: "pixels", parameters: blend, opacity: webShown * G.thread * BRIDGE / FINE, visible: webShown > 0,
-    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
+    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, tk], getSourcePosition: [webAt], getTargetPosition: [webAt] } }));
   // Each declaration's thread to the one it hangs from: these draw the bursts.
   if (!HL) out.push(new deck.LineLayer({
     id: "tree", data: treeEdges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[0]), (T.dark ? 58 : 70) * presence(e[0])),
     getWidth: 0.7, widthUnits: "pixels", parameters: blend, opacity: G.thread,
-    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused], getSourcePosition: here, getTargetPosition: here } }));
+    updateTriggers: { getColor: [S.mode, T.name, S.focus, S.unused, tk], getSourcePosition: here, getTargetPosition: here } }));
   if (HL && HL.edges.length) out.push(new deck.LineLayer({
     id: "hl-edges", data: HL.edges, getSourcePosition: (e) => pos(e[0]), getTargetPosition: (e) => pos(e[1]),
     getColor: (e) => rgba(baseColor(e[1]), HL.edges.length > 1500 ? 70 : 150),
@@ -649,13 +684,13 @@ function layers() {
     id: "halo", data: allIds, getPosition: pos, getRadius: (i) => radius(i) * 3.4, radiusUnits: "common",
     radiusMinPixels: 1.6, radiusMaxPixels: 9 + 1.5 * zin, stroked: false, parameters: GLOW,
     opacity: G.halo / (1 + 0.35 * zin), getFillColor: (i) => rgba(baseColor(i), 15 * presence(i)),
-    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused], getPosition: here } }));
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused, tk], getPosition: here } }));
   out.push(new deck.ScatterplotLayer({
     id: "nodes", data: allIds, pickable: true, getPosition: pos, getRadius: radius, radiusUnits: "common",
     radiusMinPixels: 0.55, radiusMaxPixels: Math.min(7, 2.6 + 1.3 * zin), stroked: false, parameters: blend,
     opacity: G.point,
     getFillColor: (i) => rgba(baseColor(i), 165 * lit * Math.max(presence(i), 0.14)),
-    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused], getPosition: here } }));
+    updateTriggers: { getFillColor: [S.mode, T.name, HL, S.focus, S.unused, tk], getPosition: here } }));
   if (S.sel >= 0) out.push(new deck.ScatterplotLayer({
     id: "sel", data: [S.sel], getPosition: pos, getRadius: (i) => radius(i), radiusUnits: "common", radiusMinPixels: 6,
     filled: false, stroked: true, getLineColor: [...T.ink, 220], lineWidthUnits: "pixels", getLineWidth: 1, parameters: FLAT,
@@ -754,9 +789,34 @@ function setAct(name) {
   HL = S.act ? ACTS[S.act](S.sel) : (S.chain ? chainHL() : null);
   detail(); draw();
 }
+// A library chosen by its name: the view goes to it, and the card says what it is.
+function openLib(k) {
+  const L = LIBS[k], a = S.apart ? 1 : 0, r = L.ring[a].r, [cx, cy] = L.at[a];
+  S.sel = -1; S.act = null; HL = S.chain ? chainHL() : null; S.lib = k;
+  closePops(); detail(); draw();
+  moved = true;
+  glide({ ...fit([cx - r, cx + r, cy - r - 8, cy + r]), ...span() }, a, still() ? 0 : 900);
+}
+function libCard(L) {
+  const heads = HEADS.filter((i) => D.lib[i] === L.k), others = LIBS.filter((Q) => Q.on && Q !== L);
+  const row = (Q, n) => `<li><button type="button" data-lib="${Q.k}">${esc(Q.title)}</button>` +
+    `<small>${fmt(n.decls)} declaration${n.decls === 1 ? "" : "s"} used, ${fmt(n.uses)} time${n.uses === 1 ? "" : "s"}</small></li>`;
+  const down = others.filter((Q) => cross[L.k][Q.k]).map((Q) => row(Q, cross[L.k][Q.k])).join("");
+  const up = others.filter((Q) => cross[Q.k][L.k]).map((Q) => row(Q, cross[Q.k][L.k])).join("");
+  const repo = !L.repo.url ? "" : `<a class="src" target="_blank" rel="noopener" href="${esc(L.repo.url)}${L.repo.sha ? "/tree/" + esc(L.repo.sha) : ""}">` +
+    `${esc(L.repo.url.replace("https://github.com/", ""))}${L.repo.sha ? " at " + esc(L.repo.sha.slice(0, 7)) : ""} ↗</a>`;
+  return `<h2 class="lib">${esc(L.title)}</h2><div class="ns">${esc(L.name)}</div>` +
+    `<div class="stats"><div><b>${fmt(L.to - L.from)}</b><span>declarations</span></div><div><b>${fmt(inner[L.k])}</b><span>uses within it</span></div>` +
+      `<div><b>${D.clusters.filter((c) => c.lib === L.k).length}</b><span>clusters</span></div><div><b>${heads.length}</b><span>headline theorems</span></div></div>` +
+    (heads.length ? '<p class="label">Headline theorems</p><ul class="names">' + heads.map((i) =>
+      `<li><button type="button" data-go="${i}">${isStar.has(i) ? '<span class="star">★</span> ' : ""}${esc(last[i])}</button></li>`).join("") + "</ul>" : "") +
+    (down ? `<p class="label">Builds on</p><ul class="names wide">${down}</ul>` : "") +
+    (up ? `<p class="label">Built on by</p><ul class="names wide">${up}</ul>` : "") +
+    `<div class="foot"><span>${repo}</span><button type="button" data-all>Show all</button></div>`;
+}
 function select(i, fly) {
   const opened = (S.sel < 0) !== (i < 0);
-  S.sel = i; S.act = null; HL = S.chain ? chainHL() : null;
+  S.sel = i; S.lib = -1; S.act = null; HL = S.chain ? chainHL() : null;
   if (i >= 0 && $("map").clientWidth <= 820) closePops();
   detail(); draw();
   if (i >= 0 && fly) flyTo(i);
@@ -777,6 +837,7 @@ function nameList(list, ordered) {
 let card = {};      // what the chosen declaration depends on and what depends on it, counted once
 function detail() {
   const el = $("detail"), i = S.sel;
+  if (i < 0 && S.lib >= 0 && LIBS[S.lib].on) { el.hidden = false; el.innerHTML = libCard(LIBS[S.lib]); return; }
   el.hidden = i < 0;
   if (i < 0) return;
   const name = D.name[i], ns = name.slice(0, name.length - last[i].length - 1);
@@ -813,7 +874,13 @@ $("detail").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.act) setAct(b.dataset.act);
   else if (b.dataset.go) select(+b.dataset.go, true);
+  else if (b.dataset.lib) openLib(+b.dataset.lib);
+  else if ("all" in b.dataset) { S.lib = -1; detail(); moved = false; refit(); }
   else if ("clear" in b.dataset) select(-1);
+});
+$("labels").addEventListener("click", (e) => {
+  const l = labelSet[[...$("labels").children].indexOf(e.target)];
+  if (l && l.lib) openLib(l.lib.k);
 });
 
 // ---- tools -------------------------------------------------------------------------------
@@ -866,7 +933,8 @@ function showShelf() {
   const rows = shelf();
   $("libs-tool").hidden = rows.length < 2;
   $("libs").innerHTML = rows.map((r, n) =>
-    `<li><button type="button" data-n="${n}" aria-pressed="${r.on}"><i></i><span>${esc(r.name)}</span><em>${esc(r.note)}</em></button></li>`).join("");
+    `<li><button type="button" class="eye" data-n="${n}" aria-pressed="${r.on}" aria-label="${r.on ? "Hide" : "Show"} ${esc(r.name)}" title="${r.on ? "Hide" : "Show"}"><i></i></button>` +
+    `<button type="button" class="go" data-go="${n}"><span>${esc(r.name)}</span><em>${esc(r.note)}</em></button></li>`).join("");
   // A use that names a declaration the other map does not have: the two are of different revisions.
   const lost = [];
   for (const L of LIBS) L.outside.roots.forEach((root, r) => {
@@ -883,7 +951,7 @@ async function toggleLib(n) {
   const r = shelf()[n];
   if (!r || fetching) return;
   if (r.url) {
-    fetching = true; $("libs").querySelectorAll("button")[n].disabled = true;
+    fetching = true; for (const b of $("libs").children[n].querySelectorAll("button")) b.disabled = true;
     try { adopt(await load(r.url), r.url, false); }
     catch (e) {
       console.error(e); fetching = false; showShelf();
@@ -899,13 +967,20 @@ async function toggleLib(n) {
   derive(); readTheme();
   if (S.sel >= 0 && !vis[S.sel]) S.sel = -1;
   if (S.focus >= 0 && !LIBS[D.clusters[S.focus].lib].on) S.focus = -1;
+  if (S.lib >= 0 && !LIBS[S.lib].on) S.lib = -1;
   S.act = null; HL = S.chain ? chainHL() : null;
   chrome(); detail(); draw();
   moved = false;
   const f = fit(); baseZoom = f.zoom;
   glide(f, S.apart ? 1 : 0, still() ? 0 : 900);
 }
-$("libs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) toggleLib(+b.dataset.n); });
+$("libs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.n) return toggleLib(+b.dataset.n);
+  const r = shelf()[+b.dataset.go];
+  if (r.url || !r.on) toggleLib(+b.dataset.go); else openLib(r.k);
+});
 $("heads").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) select(+b.dataset.go, true); });
 $("clusters").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1067,7 +1142,8 @@ function picture(floor) {
     if (shown.length > 1) for (const L of shown) {
       const w = 15 * 0.46 * L.title.length, x = wx(L.top[at][0]), y = wy(L.top[at][1]);
       placed.push({ x, y, w, h: 18 });
-      say("serif", 15, 0, mix(T.ink, T.sky, 0.3), x, y, L.title, 1, w, true);
+      say("serif", 15, 0, mix(T.ink, T.sky, 0.3), x, y - (PAGE.explore ? 13 : 0), L.title, 1, w, true);
+      if (PAGE.explore) { const n = `${fmt(L.to - L.from)} DECLARATIONS`; say("mono", 7.5, 0.9, mix(T.ink, T.sky, 0.5), x, y + 2, n, 1, helvetica(n, 7.5, 0.9), true); }
     }
     for (const i of [...HEADS.filter((h) => isStar.has(h)), ...HEADS.filter((h) => !isStar.has(h))]) {
       const big = isStar.has(i), size = big ? 13 : 9.5, w = last[i].length * size * 0.5, x = X(i) + (big ? 12 : 9) + w / 2;
@@ -1077,7 +1153,7 @@ function picture(floor) {
     }
     labelOrder.forEach((k) => {
       const cl = D.clusters[k];
-      if (S.focus >= 0 && k !== S.focus) return;
+      if (far(cl.lib) || (S.focus >= 0 && k !== S.focus)) return;
       const s = cl.label.toUpperCase(), w = helvetica(s, 8.5, 0.85);
       const x = wx(at ? cl.lx2 : cl.lx), y = wy((at ? cl.ly2 : cl.ly) + 0.7 * cl.r);
       if (!free(x, y, w, 11)) return;

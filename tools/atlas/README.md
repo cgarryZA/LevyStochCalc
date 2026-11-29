@@ -47,6 +47,15 @@ python3 atlas.py --compose URL --compose URL --compose URL --title "…" --out i
 writes a page of several published maps side by side, each as much the page's own as the
 others. It reads no project and needs no Lean: it is the viewer and a list of addresses.
 
+That page is explored from the libraries down. A library seen from far off is one thing: its
+declarations take one colour, and only its name, its size and its starred theorem are
+written. As it comes to fill the screen it takes its clusters' colours and their names
+appear, then its declarations'. A library's name, on the map or in the libraries panel, goes
+to it and opens its card: what it holds, its headline theorems, the libraries it builds on
+and those built on it, each with the number of declarations used and of uses, and its
+repository at the commit the map was made from. (On a library's own page, with a neighbour
+shown beside it, both keep their clusters' colours; the names and the cards work the same.)
+
 - **How the maps are joined.** The probe names, for each declaration, the declarations of the
   neighbouring libraries it mentions (folded by the rule used within a library), and the page
   looks each name up in the other map. The two maps are made separately, so they may be of
@@ -156,7 +165,10 @@ a library's other results, its examples and its API are unused by any five theor
   `globs` (`A`, `A.*`, `A.+`) are followed, so modules its root does not import are mapped too.
 - The probe prints every signature, which takes a few minutes on a cold file cache.
 - Everything is sent to the browser in one file: fine for thousands of declarations, not for
-  hundreds of thousands.
+  hundreds of thousands. A page of several maps fetches all of them when it opens and draws
+  every declaration of every one, however far off: fine for a handful of libraries, not for a
+  map of every library there is, which needs an index of libraries first and each map only
+  when the reader comes near it.
 - A map is joined to another by name, across revisions that may differ; the page counts the
   names it could not find and does not say which revision either map is of.
 - Docstrings are shown as text: `code` and `**bold**` are rendered, mathematics is not.
