@@ -343,7 +343,10 @@ function adopt(X, url, primary) {
     for (const f of X.sources) D.sources.push(f);
     for (const h of X.headline) D.headline.push(h + o);
   }
-  const L = { k, name: X.project, title: X.title, repo: X.repo || {}, url, on: true, primary, from: o, to: o + X.name.length,
+  // A map may come from anywhere, so the address of its repository is used as a link only when
+  // it is a plain https one.
+  const repo = X.repo && /^https:\/\/[\w.-]+(\/[\w.~%+-]+)*\/?$/.test(X.repo.url || "") ? X.repo : {};
+  const L = { k, name: X.project, title: X.title, repo, url, on: true, primary, from: o, to: o + X.name.length,
               star: X.star + o, roots: X.roots || [X.project], neighbours: X.neighbours || [], ring: rings, at,
               top: rings.map((g, a) => [at[a][0], g.top + off[a][1] - 2.5]),
               outside: X.outside || { roots: [], names: [], of: [], uses: [] }, found: [] };
@@ -1022,8 +1025,11 @@ for (const [id, save] of [["pdf", savePdf], ["png", savePng]]) $(id).addEventLis
   try { await save(); } catch (e) { console.error(e); }
   b.disabled = false; b.title = say;
 });
-// A page shown inside another (a preview frame) cannot hand the reader a file.
-if (window.self !== window.top) $("pdf").hidden = $("png").hidden = true;
+// A page shown inside a page of another site (a preview frame) cannot hand the reader a file;
+// one shown inside a page of its own site can.
+let boxed = false;
+try { boxed = window.self !== window.top && !window.top.location.href; } catch (e) { boxed = true; }
+if (boxed) $("pdf").hidden = $("png").hidden = true;
 $("leave").addEventListener("click", () => present(false));
 addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
