@@ -49,7 +49,7 @@ body { margin: 0; background: var(--sky); color: var(--ink); font: 12.5px/1.45 v
 h1 { font: 400 23px/1.14 var(--serif); margin: 0; letter-spacing: -.005em; text-wrap: balance; }
 #counts { margin: 7px 0 0; color: var(--ink-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 #counts b { color: var(--ink-2); font-weight: 500; }
-#tools { display: flex; gap: 4px; margin: 14px 0 0 -7px; }
+#tools { display: flex; gap: 2px; margin: 14px 0 0 -7px; }
 .tool { width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; color: var(--ink-3);
   cursor: pointer; display: grid; place-items: center; }
 .tool:hover, .tool[aria-expanded="true"] { color: var(--ink); background: var(--wash); }
@@ -203,6 +203,8 @@ body.bare #caption, body.bare #leave { display: none; }
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6 2.5 2.5M2.5 5.2V2.5h2.7M10 6l3.5-3.5M10.8 2.5h2.7v2.7M6 10l-3.5 3.5M2.5 10.8v2.7h2.7M10 10l3.5 3.5M13.5 10.8v2.7h-2.7"/></svg></button>
       <button class="tool" type="button" id="pdf" aria-label="Save the map as a PDF" title="Save the map as a PDF">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.6M4.9 7.3 8 10.4l3.1-3.1M2.8 13.2h10.4"/></svg></button>
+      <button class="tool" type="button" id="png" aria-label="Save the map as an image" title="Save the map as an image">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.2" y="3" width="11.6" height="10" rx="1.6"/><circle cx="5.7" cy="6.4" r="1"/><path d="m2.8 11.6 3.5-3.4 2.3 2.1 1.9-1.7 2.7 2.6"/></svg></button>
       <button class="tool" type="button" id="present" aria-label="Show only the map" title="Show only the map ( P )">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg></button>
       <button class="tool" type="button" id="theme" aria-label="Switch between dark and light" title="Dark or light">
@@ -938,14 +940,15 @@ function present(on, bare) {
 }
 $("apart").addEventListener("click", () => setApart(!S.apart));
 $("present").addEventListener("click", () => present(true));
-$("pdf").addEventListener("click", async () => {
-  const b = $("pdf"), say = b.title;
-  b.disabled = true; b.title = "Writing the PDF…";
-  try { await savePdf(); } catch (e) { console.error(e); }
+for (const [id, save] of [["pdf", savePdf], ["png", savePng]]) $(id).addEventListener("click", async () => {
+  const b = $(id), say = b.title;
+  b.disabled = true; b.title = "Writing the file…";
+  await new Promise((go) => setTimeout(go, 30));      // the button is seen to answer before the work starts
+  try { await save(); } catch (e) { console.error(e); }
   b.disabled = false; b.title = say;
 });
 // A page shown inside another (a preview frame) cannot hand the reader a file.
-if (window.self !== window.top) $("pdf").hidden = true;
+if (window.self !== window.top) $("pdf").hidden = $("png").hidden = true;
 $("leave").addEventListener("click", () => present(false));
 addEventListener("keydown", (e) => {
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -991,10 +994,11 @@ $("q").addEventListener("keydown", (e) => {
 $("results").addEventListener("mousedown", (e) => { const li = e.target.closest("li"); if (li) { pick(+li.dataset.i); e.preventDefault(); } });
 function pick(i) { hits = []; showHits(); $("q").value = last[i]; closePops(); select(i, true); }
 
-// ---- the map as a PDF --------------------------------------------------------------------
-// The whole map as it is now (arrangement, colouring, theme, what is highlighted), drawn as
-// geometry: every thread a line and every declaration a disc, so it is sharp at any size. The
-// page is the map at 8 points to a unit, with the caption of the presentation view.
+// ---- the map as a file -------------------------------------------------------------------
+// The whole map as it is now (arrangement, colouring, theme, what is highlighted), on a page at
+// 8 points to a unit with the caption of the presentation view: every thread a line and every
+// declaration a disc. `picture` works out what is on the page. It is then written as a PDF,
+// which is sharp at any size, or painted as an image.
 const HELVETICA = ("278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 " +
   "278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 " +
   "667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 " +
@@ -1011,86 +1015,65 @@ function pdfString(s) {     // the PDF's Latin encoding; what it cannot hold bec
 const helvetica = (s, size, gap) =>
   [...s].reduce((w, ch) => w + (HELVETICA[ch.codePointAt(0) - 32] || (ch === "…" ? 1000 : ch === "·" ? 278 : 556)) * size / 1000 + gap, 0);
 
-async function savePdf() {
+// What is on the page, from the back: layers of lines, discs and stars, each in groups of one
+// colour and opacity, then the type. Lengths are in points and y runs down. A mark fainter than
+// `floor`, the faintest the file can hold, is drawn at `floor` or left out, so that as many
+// are drawn as give the same light.
+function picture(floor) {
   const at = S.apart ? 1 : 0, xs = at ? D.x2 : D.x, ys = at ? D.y2 : D.y, Bd = BOUNDS[at];
   const u = 8, left = 60, top = 60, bottom = 104;
   const W = Math.ceil((Bd[1] - Bd[0]) * u + 2 * left), H = Math.ceil((Bd[3] - Bd[2]) * u + top + bottom);
-  const wx = (x) => left + (x - Bd[0]) * u, wy = (y) => H - top - (y - Bd[2]) * u;      // a PDF's y axis points up
+  const wx = (x) => left + (x - Bd[0]) * u, wy = (y) => top + (y - Bd[2]) * u;
   const X = (i) => wx(xs[i]), Y = (i) => wy(ys[i]);
-  const G = gainsAt(u / TUNED_AT), n = (v) => +v.toFixed(2);
-  const rgb = (c) => `${n(c[0] / 255)} ${n(c[1] / 255)} ${n(c[2] / 255)}`;
-  // Graphics states: one for each opacity used, adding light in the dark theme.
-  const states = new Map();
-  const state = (alpha, glow) => {
-    const a = Math.max(0.004, Math.round(Math.min(1, alpha) * 250) / 250), key = (glow ? "S" : "N") + a;
-    if (!states.has(key)) states.set(key, { name: "G" + states.size, a, glow });
-    return `/${states.get(key).name} gs\n`;
-  };
-  // Marks of one colour and opacity are written together.
-  const grouped = (items, colourOf, alphaOf, draw, paint) => {
+  const G = gainsAt(u / TUNED_AT);
+  const grouped = (items, colourOf, alphaOf, shape) => {
     const groups = new Map();
     items.forEach((it, idx) => {
-      const a = alphaOf(it, idx); if (a < 0.003) return;
-      const col = rgb(colourOf(it)), key = col + "|" + Math.round(a * 250);
-      if (!groups.has(key)) groups.set(key, { col, a, out: [] });
-      groups.get(key).out.push(draw(it));
+      let a = Math.min(1, alphaOf(it, idx));
+      if (a < floor) { if ((idx * 0.6180339887) % 1 >= a / floor) return; a = floor; }
+      const col = colourOf(it), key = col.join() + "|" + Math.round(a * 250);
+      if (!groups.has(key)) groups.set(key, { col, a, items: [] });
+      groups.get(key).items.push(shape(it));
     });
-    let s = "";
-    for (const g of groups.values()) s += state(g.a, T.dark) + g.col + " " + paint + "\n" + g.out.join("");
-    return s;
+    return [...groups.values()];
   };
-  const line = (e) => `${n(X(e[0]))} ${n(Y(e[0]))} m ${n(X(e[1]))} ${n(Y(e[1]))} l S\n`;
-  const disc = (x, y, r) => { const k = 0.5523 * r;
-    return `${n(x + r)} ${n(y)} m ${n(x + r)} ${n(y + k)} ${n(x + k)} ${n(y + r)} ${n(x)} ${n(y + r)} c ` +
-      `${n(x - k)} ${n(y + r)} ${n(x - r)} ${n(y + k)} ${n(x - r)} ${n(y)} c ${n(x - r)} ${n(y - k)} ${n(x - k)} ${n(y - r)} ${n(x)} ${n(y - r)} c ` +
-      `${n(x + k)} ${n(y - r)} ${n(x + r)} ${n(y - k)} ${n(x + r)} ${n(y)} c f\n`; };
-
-  let c = `${rgb(T.sky)} rg 0 0 ${W} ${H} re f\n/Bg sh\n1 J 1 j\n`;
-  if (S.edges && !HL) c += "0.6 w\n" + grouped(webEdges, (e) => baseColor(e[0]),
-    (e, idx) => (at ? (T.dark ? 34 : 40) * webFade[idx] : (T.dark ? 9 : 12)) / 255 * presence(e[0]) * presence(e[1]) * G.thread, line, "RG");
-  // A thread between libraries is fainter than the faintest a PDF draws: of those, as many are
-  // drawn, at that faintest, as give the same light.
-  if (S.edges && !HL) c += grouped(bridgeEdges.map((e, idx) => [e[0], e[1], idx]), (e) => baseColor(e[0]), (e) => {
-    const a = bridgeAlpha(e, e[2]) / 255 * BRIDGE * G.thread;
-    return a >= 0.004 ? a : (e[2] * 0.6180339887) % 1 < a / 0.004 ? 0.004 : 0;
-  }, line, "RG");
-  if (!HL) c += "0.7 w\n" + grouped(treeEdges, (e) => baseColor(e[0]), (e) => (T.dark ? 58 : 70) / 255 * presence(e[0]) * G.thread, line, "RG");
-  if (HL && HL.edges.length) c += (HL.thick ? "1.6" : "0.8") + " w\n" +
-    grouped(HL.edges, (e) => baseColor(e[1]), () => (HL.edges.length > 1500 ? 70 : 150) / 255 * G.marked, line, "RG");
-  if (T.dark) c += grouped(allIds, baseColor, (i) => 15 / 255 * presence(i) * G.halo,
-    (i) => disc(X(i), Y(i), clamp(radius(i) * 3.4 * u, 1.6, 9)), "rg");
-  c += grouped(allIds, baseColor, (i) => 165 / 255 * (T.dark ? 1 : 0.8) * Math.max(presence(i), 0.14) * G.point,
-    (i) => disc(X(i), Y(i), clamp(radius(i) * u, 0.55, 2.6)), "rg");
+  const line = (e) => [X(e[0]), Y(e[0]), X(e[1]), Y(e[1])];
+  const layers = [], add = (shape, glow, width, groups) => layers.push({ shape, glow, width, groups });
+  if (S.edges && !HL) {
+    add("line", T.dark, 0.6, grouped(webEdges, (e) => baseColor(e[0]),
+      (e, idx) => (at ? (T.dark ? 34 : 40) * webFade[idx] : (T.dark ? 9 : 12)) / 255 * presence(e[0]) * presence(e[1]) * G.thread, line));
+    add("line", T.dark, 0.6, grouped(bridgeEdges, (e) => baseColor(e[0]), (e, idx) => bridgeAlpha(e, idx) / 255 * BRIDGE * G.thread, line));
+  }
+  if (!HL) add("line", T.dark, 0.7, grouped(treeEdges, (e) => baseColor(e[0]), (e) => (T.dark ? 58 : 70) / 255 * presence(e[0]) * G.thread, line));
+  if (HL && HL.edges.length) add("line", T.dark, HL.thick ? 1.6 : 0.8,
+    grouped(HL.edges, (e) => baseColor(e[1]), () => (HL.edges.length > 1500 ? 70 : 150) / 255 * G.marked, line));
+  if (T.dark) add("disc", true, 0, grouped(allIds, baseColor, (i) => 15 / 255 * presence(i) * G.halo,
+    (i) => [X(i), Y(i), clamp(radius(i) * 3.4 * u, 1.6, 9)]));
+  add("disc", T.dark, 0, grouped(allIds, baseColor, (i) => 165 / 255 * (T.dark ? 1 : 0.8) * Math.max(presence(i), 0.14) * G.point,
+    (i) => [X(i), Y(i), clamp(radius(i) * u, 0.55, 2.6)]));
   // The headline theorems: a glow in the dark, then a gold star.
   const gold = hex(T.gold);
-  if (T.dark) c += state(26 / 255, true) + rgb(gold) + " rg\n" + HEADS.map((i) => disc(X(i), Y(i), isStar.has(i) ? 13 : 8)).join("");
-  c += state(1, false) + rgb(gold) + " rg\n" + HEADS.map((i) => {
-    const R = isStar.has(i) ? 8 : 5;
-    return Array.from({ length: 10 }, (_, k) => { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.42 * R : R;
-      return `${n(X(i) + r * Math.cos(a))} ${n(Y(i) + r * Math.sin(a))} ${k ? "l" : "m"}`; }).join(" ") + " h f\n";
-  }).join("");
+  if (T.dark) add("disc", true, 0, [{ col: gold, a: 26 / 255, items: HEADS.map((i) => [X(i), Y(i), isStar.has(i) ? 13 : 8]) }]);
+  add("star", false, 0, [{ col: gold, a: 1, items: HEADS.map((i) => [X(i), Y(i), isStar.has(i) ? 8 : 5]) }]);
 
   // Type: placed in order of importance, as on the page, each with a thin ground-coloured edge.
-  const placed = [];
-  const free = (x, y, w, h) => !placed.some((p) => Math.abs(p.x - x) < (p.w + w) / 2 + 6 && Math.abs(p.y - y) < (p.h + h) / 2 + 4);
-  const type = (font, size, gap, colour, x, y, s, alpha) =>
-    `BT /${font} ${size} Tf ${gap} Tc 1 0 0 1 ${n(x)} ${n(y - 0.34 * size)} Tm ` +
-    `${state(0.8, false).trim()} 1 Tr 2.2 w ${rgb(T.sky)} RG ${pdfString(s)} Tj ` +
-    `${state(alpha, false).trim()} 0 Tr ${rgb(colour)} rg 1 0 0 1 ${n(x)} ${n(y - 0.34 * size)} Tm ${pdfString(s)} Tj ET\n`;
-  let text = "";
+  // `y` is the middle of a line of type; `w` is about its width, for a line that is centred.
+  const texts = [], placed = [];
+  const free = (x, y, w, h) => !placed.some((q) => Math.abs(q.x - x) < (q.w + w) / 2 + 6 && Math.abs(q.y - y) < (q.h + h) / 2 + 4);
+  const say = (face, size, gap, colour, x, y, s, alpha, w, edge) => texts.push({ face, size, gap, colour, x, y, s, alpha, w, edge });
   if (S.labels) {
-    placed.push({ x: left + 280, y: 52, w: 600, h: 70 });          // the caption's room
+    placed.push({ x: left + 280, y: H - 52, w: 600, h: 70 });          // the caption's room
     const shown = LIBS.filter((L) => L.on);
     if (shown.length > 1) for (const L of shown) {
       const w = 15 * 0.46 * L.title.length, x = wx(L.top[at][0]), y = wy(L.top[at][1]);
       placed.push({ x, y, w, h: 18 });
-      text += type("Fr", 15, 0, mix(T.ink, T.sky, 0.3), x - w / 2, y, L.title, 1);
+      say("serif", 15, 0, mix(T.ink, T.sky, 0.3), x, y, L.title, 1, w, true);
     }
     for (const i of [...HEADS.filter((h) => isStar.has(h)), ...HEADS.filter((h) => !isStar.has(h))]) {
       const big = isStar.has(i), size = big ? 13 : 9.5, w = last[i].length * size * 0.5, x = X(i) + (big ? 12 : 9) + w / 2;
       if (!big && !free(x, Y(i), w, size + 2)) continue;
       placed.push({ x, y: Y(i), w, h: size + 2 });
-      text += type(big ? "Fb" : "Fr", size, 0, mix(gold, T.ink, big ? 0 : 0.25), X(i) + (big ? 12 : 9), Y(i), last[i], 1);
+      say(big ? "bold" : "serif", size, 0, mix(gold, T.ink, big ? 0 : 0.25), X(i) + (big ? 12 : 9), Y(i), last[i], 1, 0, true);
     }
     labelOrder.forEach((k) => {
       const cl = D.clusters[k];
@@ -1099,13 +1082,53 @@ async function savePdf() {
       const x = wx(at ? cl.lx2 : cl.lx), y = wy((at ? cl.ly2 : cl.ly) + 0.7 * cl.r);
       if (!free(x, y, w, 11)) return;
       placed.push({ x, y, w, h: 11 });
-      text += type("Fh", 8.5, 0.85, mix(T.pal[k], T.ink, T.dark ? 0.5 : 0.3), x - w / 2, y, s, HL ? 0.45 : 1);
+      say("label", 8.5, 0.85, mix(T.pal[k], T.ink, T.dark ? 0.5 : 0.3), x, y, s, HL ? 0.45 : 1, w, true);
     });
   }
-  const counts = captionLine(), only = LIBS.filter((L) => L.on).length === 1 && LIBS.find((L) => L.on);
-  text += `BT ${state(1, false).trim()} 0 Tr /Fr 19 Tf 0 Tc ${rgb(T.ink)} rg 1 0 0 1 ${left - 26} 52 Tm ${pdfString(PAGE.title)} Tj ` +
-    `/Fh 7.5 Tf 0.9 Tc ${rgb(mix(T.ink, T.sky, 0.5))} rg 1 0 0 1 ${left - 26} 34 Tm ${pdfString(counts.toUpperCase())} Tj ET\n`;
-  c += text;
+  const counts = captionLine();
+  say("serif", 19, 0, T.ink, left - 26, H - 52 - 0.34 * 19, PAGE.title, 1, 0, false);
+  say("mono", 7.5, 0.9, mix(T.ink, T.sky, 0.5), left - 26, H - 34 - 0.34 * 7.5, counts.toUpperCase(), 1, 0, false);
+  return { W, H, at, layers, texts, counts };
+}
+// The reader is handed a file.
+function hand(blob, kind, at) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = `${PAGE.project.toLowerCase()}-atlas${at ? "-apart" : ""}${T.dark ? "" : "-light"}.${kind}`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function savePdf() {
+  const P = picture(0.004), { W, H } = P, up = (y) => H - y;      // a PDF's y axis points up
+  const n = (v) => +v.toFixed(2), rgb = (c) => `${n(c[0] / 255)} ${n(c[1] / 255)} ${n(c[2] / 255)}`;
+  // Graphics states: one for each opacity used, adding light in the dark theme.
+  const states = new Map();
+  const state = (alpha, glow) => {
+    const a = Math.max(0.004, Math.round(Math.min(1, alpha) * 250) / 250), key = (glow ? "S" : "N") + a;
+    if (!states.has(key)) states.set(key, { name: "G" + states.size, a, glow });
+    return `/${states.get(key).name} gs\n`;
+  };
+  const shapes = {
+    line: (q) => `${n(q[0])} ${n(up(q[1]))} m ${n(q[2])} ${n(up(q[3]))} l S\n`,
+    disc: ([x, y0, r]) => { const k = 0.5523 * r, y = up(y0);
+      return `${n(x + r)} ${n(y)} m ${n(x + r)} ${n(y + k)} ${n(x + k)} ${n(y + r)} ${n(x)} ${n(y + r)} c ` +
+        `${n(x - k)} ${n(y + r)} ${n(x - r)} ${n(y + k)} ${n(x - r)} ${n(y)} c ${n(x - r)} ${n(y - k)} ${n(x - k)} ${n(y - r)} ${n(x)} ${n(y - r)} c ` +
+        `${n(x + k)} ${n(y - r)} ${n(x + r)} ${n(y - k)} ${n(x + r)} ${n(y)} c f\n`; },
+    star: ([x, y, R]) => Array.from({ length: 10 }, (_, k) => { const a = Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.42 * R : R;
+      return `${n(x + r * Math.cos(a))} ${n(up(y) + r * Math.sin(a))} ${k ? "l" : "m"}`; }).join(" ") + " h f\n",
+  };
+  let c = `${rgb(T.sky)} rg 0 0 ${W} ${H} re f\n/Bg sh\n1 J 1 j\n`;
+  for (const L of P.layers) {
+    if (L.shape === "line") c += `${L.width} w\n`;
+    for (const g of L.groups) c += state(g.a, L.glow) + rgb(g.col) + (L.shape === "line" ? " RG\n" : " rg\n") + g.items.map(shapes[L.shape]).join("");
+  }
+  const font = { label: "Fh", mono: "Fh", serif: "Fr", bold: "Fb" };
+  for (const t of P.texts) {
+    const at = `1 0 0 1 ${n(t.x - t.w / 2)} ${n(up(t.y) - 0.34 * t.size)} Tm`, s = pdfString(t.s);
+    c += `BT /${font[t.face]} ${t.size} Tf ${t.gap} Tc ${at} ` +
+      (t.edge ? `${state(0.8, false).trim()} 1 Tr 2.2 w ${rgb(T.sky)} RG ${s} Tj ${at} ` : "") +
+      `${state(t.alpha, false).trim()} 0 Tr ${rgb(t.colour)} rg ${s} Tj ET\n`;
+  }
 
   // The file.
   const bytes = (s) => Uint8Array.from(s, (ch) => ch.charCodeAt(0) & 255);
@@ -1119,6 +1142,7 @@ async function savePdf() {
   const fonts = [["Fh", "Helvetica"], ["Fr", "Times-Roman"], ["Fb", "Times-Bold"]];
   const shade = `/Bg << /ShadingType 3 /ColorSpace /DeviceRGB /Coords [${n(0.55 * W)} ${n(0.55 * H)} 0 ${n(0.55 * W)} ${n(0.55 * H)} ${n(0.62 * Math.max(W, H))}] ` +
     `/Function << /FunctionType 2 /Domain [0 1] /C0 [${rgb(T.sky2)}] /C1 [${rgb(T.sky)}] /N 1 >> /Extend [true true] >>`;
+  const only = LIBS.filter((L) => L.on).length === 1 && LIBS.find((L) => L.on);
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -1126,7 +1150,7 @@ async function savePdf() {
       `/Resources << /ExtGState << ${gstates} >> /Shading << ${shade} >> /Font << ${fonts.map(([k], j) => `/${k} ${5 + j} 0 R`).join(" ")} >> >> >>`,
     [`<< /Length ${body.length}${filter} >>\nstream\n`, body, "\nendstream"],
     ...fonts.map(([, name]) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`),
-    `<< /Title ${hexText(PAGE.title)} /Subject ${hexText(counts + (only && only.repo.sha ? " · commit " + only.repo.sha.slice(0, 7) : ""))} /Creator (Lean Atlas) >>`,
+    `<< /Title ${hexText(PAGE.title)} /Subject ${hexText(P.counts + (only && only.repo.sha ? " · commit " + only.repo.sha.slice(0, 7) : ""))} /Creator (Lean Atlas) >>`,
   ];
   const parts = [bytes("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n")], offsets = [];
   let size = parts[0].length;
@@ -1139,11 +1163,56 @@ async function savePdf() {
   const xref = size;
   put(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => String(o).padStart(10, "0") + " 00000 n \n").join("") +
     `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info ${objects.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
-  const url = URL.createObjectURL(new Blob(parts, { type: "application/pdf" }));
-  const a = document.createElement("a");
-  a.href = url; a.download = `${PAGE.project.toLowerCase()}-atlas${at ? "-apart" : ""}${T.dark ? "" : "-light"}.pdf`;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  hand(new Blob(parts, { type: "application/pdf" }), "pdf", P.at);
+}
+
+// The same page as an image: three pixels to a point, or as many as keep the picture under nine
+// million, which every browser can make and most places take. Light adds up in it as it does
+// on the screen, so every thread and every disc is painted by itself; the type is in the
+// page's own faces, on a soft edge of the ground's colour.
+async function savePng() {
+  const P = picture(0.012), { W, H } = P;
+  const f = Math.min(3, Math.sqrt(9e6 / (W * H)));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(W * f); cv.height = Math.round(H * f);
+  const g = cv.getContext("2d"), css = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a === undefined ? 1 : a})`;
+  g.scale(cv.width / W, cv.height / H);
+  g.fillStyle = css(T.sky); g.fillRect(0, 0, W, H);
+  const ground = g.createRadialGradient(0.55 * W, 0.45 * H, 0, 0.55 * W, 0.45 * H, 0.62 * Math.max(W, H));
+  ground.addColorStop(0, css(T.sky2)); ground.addColorStop(1, css(T.sky));
+  g.fillStyle = ground; g.fillRect(0, 0, W, H);
+  g.lineCap = g.lineJoin = "round";
+  for (const L of P.layers) {
+    g.globalCompositeOperation = L.glow ? "lighter" : "source-over";
+    if (L.shape === "line") g.lineWidth = L.width;
+    for (const grp of L.groups) {
+      g.strokeStyle = g.fillStyle = css(grp.col, grp.a);
+      for (const q of grp.items) {
+        g.beginPath();
+        if (L.shape === "line") { g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.stroke(); }
+        else if (L.shape === "disc") { g.arc(q[0], q[1], q[2], 0, 2 * Math.PI); g.fill(); }
+        else {
+          for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.42 * q[2] : q[2]; g.lineTo(q[0] + r * Math.cos(a), q[1] + r * Math.sin(a)); }
+          g.closePath(); g.fill();
+        }
+      }
+    }
+  }
+  g.globalCompositeOperation = "source-over";
+  const face = { label: "500 SIZEpx Inter, sans-serif", mono: '500 SIZEpx "JetBrains Mono", monospace',
+                 serif: '400 SIZEpx "STIX Two Text", Georgia, serif', bold: '600 SIZEpx "STIX Two Text", Georgia, serif' };
+  for (const t of P.texts) {
+    g.font = face[t.face].replace("SIZE", t.size);
+    if ("letterSpacing" in g) g.letterSpacing = t.gap + "px";
+    g.textAlign = t.w ? "center" : "left";
+    if (t.edge) {
+      g.fillStyle = g.shadowColor = css(T.sky);
+      for (const blur of [2, 5, 10]) { g.shadowBlur = blur * cv.width / W; g.fillText(t.s, t.x, t.y + 0.34 * t.size); }
+      g.shadowBlur = 0; g.shadowColor = "transparent";
+    }
+    g.fillStyle = css(t.colour, t.alpha); g.fillText(t.s, t.x, t.y + 0.34 * t.size);
+  }
+  hand(await new Promise((done) => cv.toBlob(done, "image/png")), "png", P.at);
 }
 
 // ---- start -------------------------------------------------------------------------------
