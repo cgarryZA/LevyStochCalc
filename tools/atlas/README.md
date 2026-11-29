@@ -80,8 +80,9 @@ website's side is
 
 **Declarations.** A constant counts as a declaration when it has source lines of its own and
 its name is not a generated one. `foo._proof_1`, `foo.eq_1`, `Foo.mk`, `Foo.rec` and a
-structure's projections stand for `foo` and `Foo`: what they use is counted as used by their
-owner. A generated constant that belongs to no declaration is looked through.
+structure's fields, whether they hold data or proofs, stand for `foo` and `Foo`: what they use
+is counted as used by their owner. A generated constant that belongs to no declaration is
+looked through.
 
 **Clusters** come from module names: directories first, then the words of a file name
 (`Ito/JumpFormulaClosure.lean` is in `Ito · JumpFormula`). The largest cluster is cut at its
