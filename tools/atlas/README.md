@@ -128,10 +128,15 @@ fainter still, by its length and by how much the declaration it ends at is used.
   labels and the view move together; the faint threads between clusters fade out for the move
   and back in after it, since there are too many to move every frame.
 - The download button saves the map as a PDF: the whole map as it is now (arrangement,
-  colouring, theme, what is highlighted) drawn as geometry, every thread a line and every
-  declaration a disc, so it is sharp at any size. The page is the map at 8 points to a unit
-  with the caption; all cluster labels that fit and the headline theorems are named. The page
-  writes the file itself, with no library: under a megabyte for this library.
+  colouring, theme, what is highlighted, the libraries shown) drawn as geometry, every thread
+  a line and every declaration a disc, so it is sharp at any size. The page is the map at 8
+  points to a unit with the caption; all cluster labels that fit and the headline theorems
+  are named. The page writes the file itself, with no library: under a megabyte for this
+  library.
+- The picture button saves the same page as a PNG image, at three pixels to a point (about
+  3,000 pixels across for this library) or as many as keep it under nine million pixels. Light
+  adds up in it as it does on the screen, which a PDF's blending only approximates, and the
+  type is in the page's own faces. It takes a few seconds and the file is several megabytes.
 - `P`, or the frame button, shows only the map with a caption; `Esc` brings the tools back.
   `/` opens the search.
 - `?present` in the address opens the page that way, `?present=bare` without the caption,
