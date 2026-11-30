@@ -98,7 +98,8 @@ def run_probe(root: Path, libs, out: Path, near: list[str]) -> None:
     imports = [m for roots, _ in libs for m in roots]
     with tempfile.TemporaryDirectory() as tmp:
         probe = Path(tmp) / "AtlasProbe.lean"
-        probe.write_text("".join(f"import {m}\n" for m in imports)
+        # `import Lean` first: a project need not import it, and the probe is written in it.
+        probe.write_text("import Lean\n" + "".join(f"import {m}\n" for m in imports)
                          + (HERE / "AtlasProbe.lean").read_text())
         env = dict(os.environ, ATLAS_OUT=str(out), ATLAS_NEAR=",".join(near),
                    ATLAS_ROOTS=",".join(sorted({m.split(".")[0] for m in imports})))

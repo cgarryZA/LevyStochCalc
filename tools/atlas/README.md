@@ -162,6 +162,8 @@ a library's other results, its examples and its API are unused by any five theor
 
 ## Known limits
 
+- The probe is run on Lean 4.24 and 4.32, in a project that imports nothing and in one that
+  imports Mathlib. It is not tried on anything older.
 - `lakefile.toml` only, read with regular expressions; `lakefile.lean` is not read. A library's
   `globs` (`A`, `A.*`, `A.+`) are followed, so modules its root does not import are mapped too.
 - The probe prints every signature, which takes a few minutes on a cold file cache.

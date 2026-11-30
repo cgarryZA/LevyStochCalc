@@ -1,8 +1,9 @@
 /-
 The Lean side of the atlas: one JSON line for every declaration of the project.
 
-`atlas.py` prepends the `import` lines of the project's libraries and compiles this file with
-`lake env lean`, so it sees the built project exactly as Lake does. It reads `ATLAS_ROOTS`
+`atlas.py` prepends `import Lean` and the `import` lines of the project's libraries and compiles
+this file with `lake env lean`, so it sees the built project exactly as Lake does. It is kept to
+what every Lean from 4.24 on has. It reads `ATLAS_ROOTS`
 (comma-separated first components of the project's module names), `ATLAS_OUT` (the file to
 write) and, optionally, `ATLAS_NEAR` (first components of the module names of the libraries
 the project builds on whose maps are published: the constants of those that a declaration
@@ -41,8 +42,14 @@ def valueConsts : ConstantInfo → Array Name
   | .ctorInfo v => #[v.induct]
   | _ => #[]
 
+/-- The first `n` characters of a string, marked when the rest was left out. Written with
+`String.foldl` and `String.push` alone: what `String.take` returns differs between Lean
+versions. -/
 def cut (s : String) (n : Nat) : String :=
-  if s.length > n then (s.take n).toString ++ " …" else s
+  if s.length > n then
+    (s.foldl (fun (acc : String × Nat) c => if acc.2 < n then (acc.1.push c, acc.2 + 1) else acc)
+      ("", 0)).1 ++ " …"
+  else s
 
 /-- The module a constant is declared in. -/
 def moduleOf (env : Environment) (n : Name) : Name :=
