@@ -26,7 +26,7 @@ which depend on it by pinned commit.
 
 ## Cite this software
 
-Christian Garry (2026). *LevyStochCalc* (version 0.1.1) [Lean 4 software]. [Source repository](https://github.com/cgarryZA/LevyStochCalc).
+Christian Garry (2026). *LevyStochCalc* (version 0.1.1) [Lean 4 software]. [v0.1.1 source release](https://github.com/cgarryZA/LevyStochCalc/releases/tag/v0.1.1).
 
 GitHub’s **Cite this repository** button provides BibTeX and APA citations from [CITATION.cff](CITATION.cff). For a proof that uses a particular revision, include the release version or the full commit hash used in the build.
 
