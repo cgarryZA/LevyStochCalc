@@ -18,6 +18,18 @@ fully coupled McKean–Vlasov FBSDEs with jumps, such as
 [mvfbsdej-well-posedness-lean](https://github.com/cgarryZA/mvfbsdej-well-posedness-lean),
 which depend on it by pinned commit.
 
+## Used in other projects
+
+- Hongru Zhao’s Lean proof of a dimension-free Poincaré bound for the KLS conjecture [applies `itoFormula_of_unbounded`](https://github.com/HongruZhao/KLS15/blob/a83ea1f7d04dbddd881b853b43f5b6a18258b059/lean_14/KLS/DiffusionUnboundedIto.lean#L85) to its diffusion. The related [human-ai-mathematics KLS project](https://github.com/human-ai-mathematics/kls-lean/blob/50e91b7a4d60cde1674420078131d0db52d54141/formalization/vendor/README.md#L13) records the 196 modules it took from LevyStochCalc at commit `984dbf0`.
+- [MathFin’s reference index](https://formal-applied-math.github.io/formal-mathfin/references.html) credits LevyStochCalc on four results about compensated Poisson integration, including the Itô–Lévy isometry for simple integrands and its `L²` formulation.
+- The [Prove2Me formalisation of Chapter 2 of Kyprianou’s *Introductory Lectures on Fluctuations of Lévy Processes*](https://prove2.me/missions/Kyprianou_%282006%29%2C_Chapter_2%3A_L%C3%A9vy%E2%80%93It%C3%B4_Decomposition_and_Path_Structure) lists LevyStochCalc as a source for Brownian and Poisson calculus.
+
+## Cite this software
+
+Christian Garry (2026). *LevyStochCalc* (version 0.1.1) [Lean 4 software]. [Source repository](https://github.com/cgarryZA/LevyStochCalc).
+
+GitHub’s **Cite this repository** button provides BibTeX and APA citations from [CITATION.cff](CITATION.cff). For a proof that uses a particular revision, include the release version or the full commit hash used in the build.
+
 ## What is and is not established
 
 `tools/cited_axioms.md` is the ledger of record for every result this library cites rather than
