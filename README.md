@@ -18,6 +18,129 @@ fully coupled McKean–Vlasov FBSDEs with jumps, such as
 [mvfbsdej-well-posedness-lean](https://github.com/cgarryZA/mvfbsdej-well-posedness-lean),
 which depend on it by pinned commit.
 
+## Install and use LevyStochCalc
+
+LevyStochCalc is indexed on [Reservoir](https://reservoir.lean-lang.org/@cgarryZA/LevyStochCalc).
+The following quickstart targets the tagged release [v0.1.1](https://github.com/cgarryZA/LevyStochCalc/releases/tag/v0.1.1)
+(commit `465d19c284ee54e58620695f554c52c8b02aa16d`), rather than a moving branch or an unqualified
+version selection. Install [Elan](https://lean-lang.org/install/) and Git first.
+
+### 1. Create a downstream project
+
+Create an empty directory and place the following three files in it. For an existing
+project, merge the `[[require]]` entries into its existing Lake configuration rather than
+replacing the whole file.
+
+`lean-toolchain`:
+
+```text
+leanprover/lean4:v4.32.0
+```
+
+`lakefile.toml`:
+
+```toml
+name = "levyQuickstart"
+defaultTargets = ["Quickstart"]
+
+[[require]]
+name = "LevyStochCalc"
+scope = "cgarryZA"
+rev = "v0.1.1"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "81a5d257c8e410db227a6665ed08f64fea08e997"
+
+[[lean_lib]]
+name = "Quickstart"
+```
+
+Here `scope` tells Lake to resolve the package through Reservoir, while
+`rev` selects the exact Git tag. In a Lean-format Lake configuration the equivalent
+dependency declaration is `require "cgarryZA" / "LevyStochCalc" @ git "v0.1.1"`.
+If Reservoir is unavailable, replace the LevyStochCalc `scope` line with
+`git = "https://github.com/cgarryZA/LevyStochCalc.git"` and keep the same `rev`.
+
+### 2. Keep the dependencies compatible
+
+The release uses Mathlib at `81a5d257c8e410db227a6665ed08f64fea08e997`,
+BrownianMotion at `4d52fa776130a29d4ad7d6eda2035a919c0b4696` and
+MathFin at `784a8311f75a1519a23717856df9982bd6a9a370`. The latter two are transitive dependencies;
+there is no need to declare them directly for this example. If your project already
+requires them, use these same revisions and keep Mathlib last among the requires,
+as in the library's own Lake configuration. Lake uses a single resolved revision of
+each package in the workspace; a conflicting pin can break compilation. Check
+`lake-manifest.json` after updating and commit it alongside `lean-toolchain` and
+your Lake configuration to reproduce the resolved dependency graph.
+
+### 3. Prove an Itô–Lévy isometry in your project
+
+Save the following as `Quickstart.lean`. Given a Poisson random measure and a
+jointly measurable, marked progressively measurable integrand with finite energy
+on every positive horizon, the theorem identifies the second moment of its
+compensated stochastic integral with the expected integrated squared norm.
+The assumptions are supplied by the downstream caller; this is a theorem
+application, not a numerical simulation.
+
+```lean
+import LevyStochCalc
+
+open MeasureTheory ProbabilityTheory
+open scoped NNReal ENNReal
+
+universe u v
+
+variable {Ω : Type u} [MeasurableSpace Ω]
+variable {E : Type v} [MeasurableSpace E]
+variable {P : Measure Ω} [IsProbabilityMeasure P]
+variable {ν : Measure E} [SigmaFinite ν]
+
+example
+    (N : LevyStochCalc.Poisson.PoissonRandomMeasure P ν)
+    (φ : Ω → ℝ → E → ℝ)
+    (h_meas : Measurable (fun (p : Ω × ℝ × E) => φ p.1 p.2.1 p.2.2))
+    (h_progMeas : LevyStochCalc.Probability.MarkedProgressivelyMeasurable
+      (LevyStochCalc.Poisson.naturalFiltration N) φ)
+    (h_sq_int_global : ∀ T : ℝ, 0 < T →
+      ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T, ∫⁻ e,
+        (‖φ ω s e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P < ⊤)
+    (T : ℝ) (hT : 0 < T) :
+    ∫⁻ ω, (‖LevyStochCalc.Poisson.Compensated.stochasticIntegral N
+            (LevyStochCalc.Poisson.naturalFiltration N)
+            (LevyStochCalc.Poisson.isPoissonFiltration_natural N) φ
+            h_meas h_progMeas h_sq_int_global T ω‖₊
+        : ℝ≥0∞) ^ 2 ∂P =
+      ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T, ∫⁻ e,
+        ((‖φ ω s e‖₊ : ℝ≥0∞)) ^ 2 ∂ν ∂volume ∂P :=
+  LevyStochCalc.Poisson.L2Isometry.itoLevyIsometry N
+    (LevyStochCalc.Poisson.naturalFiltration N)
+    (LevyStochCalc.Poisson.isPoissonFiltration_natural N) φ
+    h_meas h_progMeas h_sq_int_global T hT
+```
+
+### 4. Resolve and build
+
+From that directory, run:
+
+```sh
+lake update
+lake exe cache get
+lake build
+```
+
+The cache command downloads Mathlib build artifacts when available; if it fails,
+you can try `lake build` directly, but a source build of Mathlib and the other
+dependencies may require substantial time and disk space. The library's own
+GitHub CI is separate from Reservoir's build metadata.
+
+A copy of this project is in [examples/downstream](https://github.com/cgarryZA/LevyStochCalc/tree/master/examples/downstream).
+See the [downstream build workflow](https://github.com/cgarryZA/LevyStochCalc/actions/workflows/downstream.yml)
+for the result of testing the recipe in a fresh directory, and
+[examples/ItoLevyIsometryUsage.lean](https://github.com/cgarryZA/LevyStochCalc/blob/v0.1.1/examples/ItoLevyIsometryUsage.lean)
+for the original library example.
+
 ## Used in other projects
 
 - Hongru Zhao’s Lean proof of a dimension-free Poincaré bound for the KLS conjecture [applies `itoFormula_of_unbounded`](https://github.com/HongruZhao/KLS15/blob/a83ea1f7d04dbddd881b853b43f5b6a18258b059/lean_14/KLS/DiffusionUnboundedIto.lean#L85) to its diffusion. The related [human-ai-mathematics KLS project](https://github.com/human-ai-mathematics/kls-lean/blob/50e91b7a4d60cde1674420078131d0db52d54141/formalization/vendor/README.md#L13) records the 196 modules it took from LevyStochCalc at commit `984dbf0`.

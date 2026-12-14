@@ -1,0 +1,50 @@
+name: Downstream quickstart
+
+on:
+  push:
+    paths:
+      - "README.md"
+      - "examples/downstream/**"
+      - "tools/check_downstream.py"
+      - "tools/atlas/install.html"
+      - ".github/workflows/downstream.yml"
+  pull_request:
+    paths:
+      - "README.md"
+      - "examples/downstream/**"
+      - "tools/check_downstream.py"
+      - "tools/atlas/install.html"
+      - ".github/workflows/downstream.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reservoir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check documentation snippets
+        run: python3 tools/check_downstream.py
+      - name: Install elan
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Create a fresh downstream project
+        run: |
+          mkdir "$RUNNER_TEMP/levy-quickstart"
+          cp examples/downstream/{lean-toolchain,lakefile.toml,Quickstart.lean} "$RUNNER_TEMP/levy-quickstart/"
+      - name: Resolve Reservoir dependency and check pins
+        working-directory: ${{ runner.temp }}/levy-quickstart
+        run: |
+          lean --version
+          lake update
+          python3 "$GITHUB_WORKSPACE/tools/check_downstream.py" lake-manifest.json
+      - name: Fetch Mathlib artifacts
+        working-directory: ${{ runner.temp }}/levy-quickstart
+        run: lake exe cache get || echo "Mathlib cache unavailable; building from source"
+      - name: Build downstream theorem
+        working-directory: ${{ runner.temp }}/levy-quickstart
+        run: lake build

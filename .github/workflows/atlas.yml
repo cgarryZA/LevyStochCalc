@@ -67,6 +67,7 @@ jobs:
             --headline exists_predictable_jointIntegral \
             --headline itoIsometry_compensated_unified_existence \
             --headline itoLevyIsometry
+          cp tools/atlas/install.html _site/install.html
 
       - uses: actions/upload-pages-artifact@v3
         with:

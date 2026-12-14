@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install LevyStochCalc · Lean Atlas</title>
+<style>
+:root { color-scheme: light dark; --accent: #946300; }
+@media(prefers-color-scheme:dark) { :root { --accent: #e9c46a; } }
+body { margin: 0 auto; max-width: 860px; padding: 2rem 1.2rem 4rem; font: 16px/1.65 system-ui, sans-serif; }
+h1,h2 { font-family: Georgia, serif; font-weight: 500; line-height: 1.2; }
+h1 { font-size: 2.2rem; } h2 { margin-top: 2.2rem; }
+a { color: var(--accent); } pre { overflow-x: auto; padding: 1rem; border: 1px solid; border-radius: 6px; background: rgba(128,128,128,.09); }
+code { font: .9em/1.65 ui-monospace, monospace; overflow-wrap: anywhere; } pre code { overflow-wrap: normal; }
+</style>
+</head>
+<body>
+<nav><a href="./index.html">← Declaration atlas</a> · <a href="https://github.com/cgarryZA/LevyStochCalc">GitHub</a> · <a href="https://reservoir.lean-lang.org/@cgarryZA/LevyStochCalc">Reservoir</a></nav>
+<main>
+<h1>Install and use LevyStochCalc</h1>
+<p>LevyStochCalc is indexed on <a href="https://reservoir.lean-lang.org/@cgarryZA/LevyStochCalc">Reservoir</a>. The following quickstart targets the tagged release <a href="https://github.com/cgarryZA/LevyStochCalc/releases/tag/v0.1.1">v0.1.1</a> (commit <code>465d19c284ee54e58620695f554c52c8b02aa16d</code>), rather than a moving branch or an unqualified version selection. Install <a href="https://lean-lang.org/install/">Elan</a> and Git first.</p>
+<h2>1. Create a downstream project</h2>
+<p>Create an empty directory and place the following three files in it. For an existing project, merge the <code>[[require]]</code> entries into its existing Lake configuration rather than replacing the whole file.</p>
+<p><code>lean-toolchain</code>:</p>
+<pre><code>leanprover/lean4:v4.32.0</code></pre>
+<p><code>lakefile.toml</code>:</p>
+<pre><code>name = &quot;levyQuickstart&quot;
+defaultTargets = [&quot;Quickstart&quot;]
+
+[[require]]
+name = &quot;LevyStochCalc&quot;
+scope = &quot;cgarryZA&quot;
+rev = &quot;v0.1.1&quot;
+
+[[require]]
+name = &quot;mathlib&quot;
+scope = &quot;leanprover-community&quot;
+rev = &quot;81a5d257c8e410db227a6665ed08f64fea08e997&quot;
+
+[[lean_lib]]
+name = &quot;Quickstart&quot;</code></pre>
+<p>Here <code>scope</code> tells Lake to resolve the package through Reservoir, while <code>rev</code> selects the exact Git tag. In a Lean-format Lake configuration the equivalent dependency declaration is <code>require &quot;cgarryZA&quot; / &quot;LevyStochCalc&quot; @ git &quot;v0.1.1&quot;</code>. If Reservoir is unavailable, replace the LevyStochCalc <code>scope</code> line with <code>git = &quot;https://github.com/cgarryZA/LevyStochCalc.git&quot;</code> and keep the same <code>rev</code>.</p>
+<h2>2. Keep the dependencies compatible</h2>
+<p>The release uses Mathlib at <code>81a5d257c8e410db227a6665ed08f64fea08e997</code>, BrownianMotion at <code>4d52fa776130a29d4ad7d6eda2035a919c0b4696</code> and MathFin at <code>784a8311f75a1519a23717856df9982bd6a9a370</code>. The latter two are transitive dependencies; there is no need to declare them directly for this example. If your project already requires them, use these same revisions and keep Mathlib last among the requires, as in the library's own Lake configuration. Lake uses a single resolved revision of each package in the workspace; a conflicting pin can break compilation. Check <code>lake-manifest.json</code> after updating and commit it alongside <code>lean-toolchain</code> and your Lake configuration to reproduce the resolved dependency graph.</p>
+<h2>3. Prove an Itô–Lévy isometry in your project</h2>
+<p>Save the following as <code>Quickstart.lean</code>. Given a Poisson random measure and a jointly measurable, marked progressively measurable integrand with finite energy on every positive horizon, the theorem identifies the second moment of its compensated stochastic integral with the expected integrated squared norm. The assumptions are supplied by the downstream caller; this is a theorem application, not a numerical simulation.</p>
+<pre><code>import LevyStochCalc
+
+open MeasureTheory ProbabilityTheory
+open scoped NNReal ENNReal
+
+universe u v
+
+variable {Ω : Type u} [MeasurableSpace Ω]
+variable {E : Type v} [MeasurableSpace E]
+variable {P : Measure Ω} [IsProbabilityMeasure P]
+variable {ν : Measure E} [SigmaFinite ν]
+
+example
+    (N : LevyStochCalc.Poisson.PoissonRandomMeasure P ν)
+    (φ : Ω → ℝ → E → ℝ)
+    (h_meas : Measurable (fun (p : Ω × ℝ × E) =&gt; φ p.1 p.2.1 p.2.2))
+    (h_progMeas : LevyStochCalc.Probability.MarkedProgressivelyMeasurable
+      (LevyStochCalc.Poisson.naturalFiltration N) φ)
+    (h_sq_int_global : ∀ T : ℝ, 0 &lt; T →
+      ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T, ∫⁻ e,
+        (‖φ ω s e‖₊ : ℝ≥0∞) ^ 2 ∂ν ∂volume ∂P &lt; ⊤)
+    (T : ℝ) (hT : 0 &lt; T) :
+    ∫⁻ ω, (‖LevyStochCalc.Poisson.Compensated.stochasticIntegral N
+            (LevyStochCalc.Poisson.naturalFiltration N)
+            (LevyStochCalc.Poisson.isPoissonFiltration_natural N) φ
+            h_meas h_progMeas h_sq_int_global T ω‖₊
+        : ℝ≥0∞) ^ 2 ∂P =
+      ∫⁻ ω, ∫⁻ s in Set.Icc (0 : ℝ) T, ∫⁻ e,
+        ((‖φ ω s e‖₊ : ℝ≥0∞)) ^ 2 ∂ν ∂volume ∂P :=
+  LevyStochCalc.Poisson.L2Isometry.itoLevyIsometry N
+    (LevyStochCalc.Poisson.naturalFiltration N)
+    (LevyStochCalc.Poisson.isPoissonFiltration_natural N) φ
+    h_meas h_progMeas h_sq_int_global T hT</code></pre>
+<h2>4. Resolve and build</h2>
+<p>From that directory, run:</p>
+<pre><code>lake update
+lake exe cache get
+lake build</code></pre>
+<p>The cache command downloads Mathlib build artifacts when available; if it fails, you can try <code>lake build</code> directly, but a source build of Mathlib and the other dependencies may require substantial time and disk space. The library's own GitHub CI is separate from Reservoir's build metadata.</p>
+<p>A copy of this project is in <a href="https://github.com/cgarryZA/LevyStochCalc/tree/master/examples/downstream">examples/downstream</a>. See the <a href="https://github.com/cgarryZA/LevyStochCalc/actions/workflows/downstream.yml">downstream build workflow</a> for the result of testing the recipe in a fresh directory, and <a href="https://github.com/cgarryZA/LevyStochCalc/blob/v0.1.1/examples/ItoLevyIsometryUsage.lean">examples/ItoLevyIsometryUsage.lean</a> for the original library example.</p>
+</main>
+</body>
+</html>

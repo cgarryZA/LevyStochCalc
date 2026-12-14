@@ -1,0 +1,15 @@
+name = "levyQuickstart"
+defaultTargets = ["Quickstart"]
+
+[[require]]
+name = "LevyStochCalc"
+scope = "cgarryZA"
+rev = "v0.1.1"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "81a5d257c8e410db227a6665ed08f64fea08e997"
+
+[[lean_lib]]
+name = "Quickstart"
