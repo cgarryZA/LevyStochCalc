@@ -23,6 +23,15 @@ which depend on it by pinned commit.
 - Hongru Zhao’s Lean proof of a dimension-free Poincaré bound for the KLS conjecture [applies `itoFormula_of_unbounded`](https://github.com/HongruZhao/KLS15/blob/a83ea1f7d04dbddd881b853b43f5b6a18258b059/lean_14/KLS/DiffusionUnboundedIto.lean#L85) to its diffusion. The related [human-ai-mathematics KLS project](https://github.com/human-ai-mathematics/kls-lean/blob/50e91b7a4d60cde1674420078131d0db52d54141/formalization/vendor/README.md#L13) records the 196 modules it took from LevyStochCalc at commit `984dbf0`.
 - [MathFin’s reference index](https://formal-applied-math.github.io/formal-mathfin/references.html) credits LevyStochCalc on four results about compensated Poisson integration, including the Itô–Lévy isometry for simple integrands and its `L²` formulation.
 - The [Prove2Me formalisation of Chapter 2 of Kyprianou’s *Introductory Lectures on Fluctuations of Lévy Processes*](https://prove2.me/missions/Kyprianou_%282006%29%2C_Chapter_2%3A_L%C3%A9vy%E2%80%93It%C3%B4_Decomposition_and_Path_Structure) lists LevyStochCalc as a source for Brownian and Poisson calculus.
+- [MindFormal](https://github.com/anoopmenon9/mindformal/blob/v1.0.0/README.md#L112-L117), Anoop R. Menon’s Lean formalisation of *One Mind*, credits LevyStochCalc for the matrix Itô formula and [includes 181 files from the library](https://github.com/anoopmenon9/mindformal/blob/v1.0.0/NOTICE#L60-L69).
+- Ripple adapts the [proof of Doob’s continuous-time `L²` maximal inequality](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/Ripple/Stochastic/DoobContinuous.lean#L1-L18) and [uses `martingale_compMono`](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/Ripple/Stochastic/KnightTerminalValue.lean#L77-L87) to sample a martingale at integer times in its work on Knight’s theorem.
+
+## Supporting LevyStochCalc
+
+If you find LevyStochCalc useful, please consider starring the repository to help others discover it.
+
+If you use the library in your own research or formalisation project, I’d love to hear about it.
+Please [open an issue](https://github.com/cgarryZA/LevyStochCalc/issues/new) with a link to your work so I can include it in the list above.
 
 ## Cite this software
 
