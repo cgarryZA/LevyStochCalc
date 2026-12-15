@@ -116,7 +116,6 @@ import LevyStochCalc.Poisson.PredictableRepresentation
 import LevyStochCalc.Poisson.Filtered
 import LevyStochCalc.Poisson.IndependentScattering
 import LevyStochCalc.Poisson.PastFutureIndependence
-import LevyStochCalc.Poisson.MathFinBridge
 import LevyStochCalc.Poisson.NaturalFiltration
 import LevyStochCalc.Poisson.CylinderCharacters
 import LevyStochCalc.Poisson.CompensatedIntegrandComplete

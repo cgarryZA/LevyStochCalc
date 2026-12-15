@@ -235,13 +235,13 @@ theorem indep_stepSigma_rightCont {m : ℕ} (C : Fin m → Set (ℝ × E))
     (measurable_pi_lambda _ fun k => D.N.measurable_eval (hCm k))
   have hZcomap : ∀ n, MeasurableSpace.comap (Z n) inferInstance = D.stepSigma (C' n) (r n) t := by
     intro n
-    rw [hZ, Probability.comap_prod_eq_sup]
-    exact congrArg₂ (· ⊔ ·)
+    rw [hZ]
+    refine (MeasurableSpace.comap_prodMk _ _).trans <| congrArg₂ (· ⊔ ·)
       (Probability.comap_pi_eq_iSup fun j ω => (D.W.W j).W t ω - (D.W.W j).W (r n) ω)
       (Probability.comap_pi_eq_iSup fun k ω => D.N.N ω (C' n k))
   have hYcomap : MeasurableSpace.comap Y inferInstance = D.stepSigma C s t := by
-    rw [hY, Probability.comap_prod_eq_sup]
-    exact congrArg₂ (· ⊔ ·)
+    rw [hY]
+    refine (MeasurableSpace.comap_prodMk _ _).trans <| congrArg₂ (· ⊔ ·)
       (Probability.comap_pi_eq_iSup fun j ω => (D.W.W j).W t ω - (D.W.W j).W s ω)
       (Probability.comap_pi_eq_iSup fun k ω => D.N.N ω (C k))
   have key : Indep (D.filtration.rightCont s)

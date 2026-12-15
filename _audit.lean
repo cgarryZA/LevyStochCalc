@@ -54,7 +54,6 @@ import LevyStochCalc
 -- A2c (2026-09-06): the σ-algebra of a tuple, and the grid induction that upgrades pairwise
 -- independence of increments to joint independence.
 #print axioms LevyStochCalc.Probability.comap_pi_eq_iSup
-#print axioms LevyStochCalc.Probability.comap_prod_eq_sup
 #print axioms LevyStochCalc.Probability.indep_iSup_lt_of_indep
 #print axioms LevyStochCalc.Probability.indep_iSup_of_finset
 -- A2e-i (2026-09-06): the whole Brownian increment vector of a Lévy driver against the joint
@@ -145,8 +144,6 @@ import LevyStochCalc
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.exists_of_sigmaFinite
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.indep_iSup_comap_of_disjoint
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.indep_of_disjoint_region
-#print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.toMathFin
-#print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.itoLevyIntegralL2_norm
 #print axioms LevyStochCalc.Poisson.Compensated.itoLevyIsometry
 #print axioms LevyStochCalc.Poisson.Compensated.quadVar_stochasticIntegral
 #print axioms LevyStochCalc.Poisson.Compensated.martingale_stochasticIntegral
@@ -4071,7 +4068,6 @@ import LevyStochCalc
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.ctorIdx
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.indep_iSup_comap_of_disjoint_pair
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.recOn
-#print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.toMathFin_N
 #print axioms LevyStochCalc.Poisson.ae_lt_top_superposition
 #print axioms LevyStochCalc.Poisson.arrivalCount_of_nonpos
 #print axioms LevyStochCalc.Poisson.bddBelow_jumpTimeSet

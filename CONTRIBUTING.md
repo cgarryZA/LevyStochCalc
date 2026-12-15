@@ -54,9 +54,7 @@ bash tools/lint.sh    # checks build + sorry baseline
 * Annotate `set_option maxHeartbeats N in` with an explanatory comment.
 * Use `change` (not `show`) when the tactic mutates the goal.
 * Replace deprecated Mathlib API uses as you encounter them.
-* Prefer specific Mathlib imports over `import Mathlib` for faster incremental
-  builds (Notation.lean and Basic.lean still use bare imports — see L3/L4 in
-  the red-team backlog).
+* Use specific Mathlib imports, never `import Mathlib`.
 
 ## Reviewing
 

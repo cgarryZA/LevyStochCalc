@@ -104,8 +104,9 @@ theorem indep_iSup_valueSigma {m : ℕ} (C : Fin m → Set (ℝ × E))
       rw [hg0 p] at hgrid
       refine indep_of_indep_of_le_right (indep_of_indep_of_le_left hgrid.symm
         (D.filtration.rightCont.mono (hc_pos p).le)) ?_
-      rw [hX, Probability.comap_prod_eq_sup,
-        Probability.comap_pi_eq_iSup (fun q : Fin d × Fin n => fun ω =>
+      rw [hX]
+      refine (MeasurableSpace.comap_prodMk _ _).trans_le ?_
+      rw [Probability.comap_pi_eq_iSup (fun q : Fin d × Fin n => fun ω =>
           (D.W.W q.1).W (t q.2) ω - (D.W.W q.1).W (c p) ω),
         Probability.comap_pi_eq_iSup (fun q : Fin n × Fin m => fun ω =>
           D.N.N ω (C q.2 ∩ Set.Ioc (c p) (t q.1) ×ˢ Set.univ))]
