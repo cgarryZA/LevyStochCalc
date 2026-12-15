@@ -18,6 +18,16 @@ The related human-ai-mathematics project [documents its selection of 196 modules
 from LevyStochCalc at `984dbf0` for the stochastic localisation argument in KLS500.
 These include the vector Itô formula, Picard iteration, exit times and the continuous-time Doob inequality.
 
+### Hit-and-Run sampling
+
+The Lean formalisation of Yunbum Kook and Santosh S. Vempala’s
+[*Spectral Gaps of Hit-and-Run and Coordinate Hit-and-Run*](https://arxiv.org/abs/2608.16878v1)
+uses LevyStochCalc through [KLS15](#kls-conjecture). Its [source manifest](https://github.com/yunbum-kook/hit-and-run-lean/blob/0c2b246c4a12c92938b9f9d72fa352e8f17081d6/vendor/KLS15/PRODUCTION-PROVENANCE.json#L8911)
+lists 196 LevyStochCalc modules. The KLS15 diffusion proof [applies `itoFormula_of_unbounded`](https://github.com/yunbum-kook/hit-and-run-lean/blob/0c2b246c4a12c92938b9f9d72fa352e8f17081d6/vendor/KLS15/KLS/DiffusionUnboundedIto.lean#L85-L91).
+For the uniform measure on a convex body, the formalisation [bounds the Poincaré constant](https://github.com/yunbum-kook/hit-and-run-lean/blob/0c2b246c4a12c92938b9f9d72fa352e8f17081d6/vendor/ProjectAdapters/KLS15UniformConsumer.lean#L11-L24)
+by 15 times the operator norm of the covariance matrix. The proofs use this estimate to [bound the spectral gap and mixing time](https://github.com/yunbum-kook/hit-and-run-lean/blob/0c2b246c4a12c92938b9f9d72fa352e8f17081d6/vendor/ProjectAdapters/MainSourceComplete.lean#L10-L67)
+for both samplers.
+
 ### MindFormal
 
 Anoop R. Menon’s Lean formalisation of *One Mind* [credits LevyStochCalc for the matrix Itô formula](https://github.com/anoopmenon9/mindformal/blob/v1.0.0/README.md#L112-L117).
@@ -27,11 +37,18 @@ The release retains the [vector Itô formula and its proof](https://github.com/a
 
 ### Ripple
 
-[Ripple](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/README.md) adapts [Doob’s continuous-time L² maximal inequality](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/Ripple/Stochastic/DoobContinuous.lean#L1-L18)
-and uses it to [bound the L² norm of an elementary Itô integral’s path supremum](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/Ripple/Stochastic/ContinuousItoElementary.lean#L80-L106)
+[Ripple](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/README.md) adapts [Doob’s continuous-time L² maximal inequality](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/DoobContinuous.lean#L1-L18)
+and uses it to [bound the L² norm of an elementary Itô integral’s path supremum](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/ContinuousItoElementary.lean#L80-L106)
 by twice the L² norm of its terminal value. In its work on Knight’s theorem, Ripple
-[applies `martingale_compMono`](https://github.com/zinan-huang/Ripple/blob/85f97e208ba315cff72bf97f2e7de6a97876f558/Ripple/Stochastic/KnightTerminalValue.lean#L77-L89)
+[applies `martingale_compMono`](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/KnightTerminalValue.lean#L77-L89)
 to prove almost sure convergence along the nonnegative integers for a martingale with uniformly bounded first moments at those times.
+
+- **Strong SDEs.** The [continuous Itô integral estimate](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/ContinuousItoElementary.lean#L182-L188)
+  gives a [Lipschitz bound](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/StrongSDEConcreteMaps.lean#L314-L328) of $2\sqrt{T} L_i$ for each noise channel with coefficient Lipschitz constant $L_i$.
+  Ripple combines these bounds with the drift estimate to [prove that the Picard map has a unique fixed point](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/StrongSDEConcreteMaps.lean#L516-L543) on sufficiently short time intervals.
+- **Gaussian approximation of density-dependent Markov chains.** Ripple [uses `martingale_compMono`](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Stochastic/FiniteChannelExponentialLimit.lean#L231-L254)
+  to restrict exponential martingales to a finite time interval. The resulting [exponential maximal inequality](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Kurtz/StrongApprox/ChannelExponentialDriver.lean#L89-L106)
+  controls [a remainder term](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Kurtz/StrongApprox/SectionFourRemainderBounds.lean#L234-L250) in the proof of [Kurtz’s Theorem 4.4 (1978)](https://github.com/zinan-huang/Ripple/blob/f344d588c690fd68f4ca80751e4ad3265610c530/Ripple/Kurtz/StrongApprox/KurtzTheoremFourFour.lean#L249-L284).
 
 ### Kyprianou on Prove2Me
 
