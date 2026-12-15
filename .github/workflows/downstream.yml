@@ -1,7 +1,18 @@
 name: Downstream quickstart
 
+# Two checks of the published install route.
+#
+# `snippets` is cheap and runs on every push or pull request that touches the install text: it
+# checks that the README, the website page and the example project carry the same snippets.
+#
+# `reservoir` is expensive: it resolves the dependency through Reservoir in an empty directory and
+# builds the library and the example from source, with no cache of ours, as a new user would. It
+# runs when a release tag is pushed, once a week, and on manual dispatch — not on documentation
+# edits.
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
     paths:
       - "README.md"
       - "examples/downstream/**"
@@ -15,19 +26,30 @@ on:
       - "tools/check_downstream.py"
       - "tools/atlas/install.html"
       - ".github/workflows/downstream.yml"
+  schedule:
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  reservoir:
+  snippets:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Check documentation snippets
         run: python3 tools/check_downstream.py
+
+  reservoir:
+    if: >-
+      github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
       - name: Install elan
         run: |
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none

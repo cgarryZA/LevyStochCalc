@@ -64,3 +64,5 @@ Before merging, the reviewer should verify:
 * `_audit.lean` axiom set for affected theorems matches the documented
   Tier 1 inventory (no `sorryAx` leakage).
 * No trivial-witness patterns in any new theorem statements or proofs.
+* A removed, renamed or restated public declaration, or a changed pin, has an entry under
+  "Unreleased" in `CHANGELOG.md`.
