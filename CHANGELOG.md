@@ -39,6 +39,14 @@ refactors and documentation are not listed; git has those.
   `Brownian/DeterministicTrig.lean`, `Brownian/DeterministicCharacter.lean`,
   `Brownian/DeterministicPair.lean` (Itô integrals of deterministic kernels are conditionally
   Gaussian), `Brownian/HorizonPast.lean` and `Brownian/EuclideanFibre.lean`.
+- `Driver/Shift/Basic.lean`, `Driver/Shift/Germ.lean`, `Driver/Shift/Integral.lean`: the Lévy
+  driver `LevyDriver.shift D s hs` restarted at a time `s ≥ 0`. Its future is independent of the
+  augmented past (`indep_initialAug_iSup_shift`), its augmented joint filtration with that past
+  as initial σ-algebra is `t ↦ ℱ (s + t⁺)` (`shiftFiltration_initialAug`), and integrals against
+  it are increments of integrals against `D` (`stochasticIntegral_shift_W`,
+  `stochasticIntegral_shift_N`). Supporting modules: `Probability/ShiftFiltration.lean`,
+  `Probability/TimeShiftEnergy.lean`, `Brownian/TimeShift.lean`, `Brownian/ItoTimeShift.lean`,
+  `Poisson/TimeShift.lean` and `Poisson/CompensatedTimeShift.lean`.
 
 ### Added
 
