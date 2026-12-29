@@ -675,6 +675,14 @@ import LevyStochCalc.BSDEJ.HilbertCellDifference
 import LevyStochCalc.BSDEJ.AddOnePointVectorCell
 import LevyStochCalc.BSDEJ.GaussianShiftVectorCell
 import LevyStochCalc.BSDEJ.FrozenCell
+import LevyStochCalc.Analysis.LipschitzMollify
+import LevyStochCalc.Analysis.RademacherShift
+import LevyStochCalc.Driver.WindowIntegral
+import LevyStochCalc.BSDEJ.HilbertCellConstant
+import LevyStochCalc.BSDEJ.FrozenCellBrownian
+import LevyStochCalc.BSDEJ.FrozenCellJump
+import LevyStochCalc.BSDEJ.CellResidual
+import LevyStochCalc.BSDEJ.CellOrthogonalMartingale
 
 /-!
 # LevyStochCalc — root aggregator

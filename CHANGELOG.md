@@ -59,6 +59,21 @@ refactors and documentation are not listed; git has those.
   variable), `Poisson/AddOnePointVector.lean`, `Brownian/IncrementVector.lean`,
   `Probability/CondGaussianVector.lean`, `Probability/GaussianShiftEstimate.lean`,
   `Probability/WeightedCharacter.lean` and `BSDEJ/HilbertCellDifference.lean`.
+- `Analysis/LipschitzMollify.lean`, `Analysis/RademacherShift.lean`: the convolution of a Lipschitz
+  function with a normalised bump function is smooth, keeps the Lipschitz constant and is
+  uniformly close (`LipschitzWith.normed_convolution`, `LipschitzWith.dist_normed_convolution_le`),
+  its derivative is the average of the almost-everywhere derivative
+  (`LipschitzWith.fderiv_normed_convolution`), and one small shift makes the function
+  differentiable at a random vector almost surely without decreasing an average below its mean
+  (`LipschitzWith.exists_shift_ae_differentiableAt`).
+- `BSDEJ/CellOrthogonalMartingale.lean`: for a Lipschitz function `F` of the frozen vector `L` of
+  a cell `(p, q]`, the second moment of the part of `F(L)` orthogonal to the constants, the
+  Brownian increments and the marks is at most
+  `(q − p) ∑_j 𝔼|DF(L) σ_j − z_j|² + (q − p) (2K)² ν(E) 𝔼‖L − ξ‖²`
+  (`lintegral_cell_orthogonal_sq_le`, `integral_cell_orthogonal_sq_le`). Supporting modules:
+  `Driver/WindowIntegral.lean` (joint integrals over a window and their isometry),
+  `BSDEJ/HilbertCellConstant.lean`, `BSDEJ/FrozenCellBrownian.lean`,
+  `BSDEJ/FrozenCellJump.lean` and `BSDEJ/CellResidual.lean`.
 
 ### Added
 
