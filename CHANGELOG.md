@@ -6,6 +6,25 @@ refactors and documentation are not listed; git has those.
 
 ## Unreleased
 
+### Added
+
+Moved from
+[mvfbsdej-well-posedness-lean](https://github.com/cgarryZA/mvfbsdej-well-posedness-lean) at
+`b24d61d`, with the namespaces of this library:
+
+- Local stochastic integrals along stopping times: `Martingale.LocalIntegral`
+  (`IsLocalBrownianIntegral`, `IsLocalCompensatedIntegral`) and `Martingale.LocalWeight`, with
+  the Burkholder–Davis–Gundy inequality at `p = 1` (`Martingale.BDGOne`, `Martingale.Lenglart`,
+  `Probability.EnergyHitting`, `Probability.PathSup`).
+- The compensation formula on the whole mark space and the compensated integral of an integrable
+  predictable integrand, as a pathwise integral and as a martingale:
+  `Poisson.CompensationFormula`, `Poisson.CompensatedPathwise`, `Poisson.PathwiseMartingale`.
+- Linear backward and forward equations with jumps whose drift is a random process, in the
+  namespace `BSDEJ.Linear`: `LinearBSDEJ`, `LinearFSDEJ`, their versions `LinearBSDEJInt`,
+  `LinearFSDEJInt` with an almost surely integrable drift, linear combinations of solutions, and
+  the `L²` estimates, also for `ℝᵐ`-valued `Y` and a jointly measurable drift
+  (`BSDEJ.Linear` and the modules `BSDEJ.Linear*`).
+
 ### Removed
 
 - The module `LevyStochCalc.Poisson.MathFinBridge` and its three declarations,

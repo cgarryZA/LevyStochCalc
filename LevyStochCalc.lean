@@ -33,6 +33,8 @@ import LevyStochCalc.Probability.MarkedProgressiveSlice
 import LevyStochCalc.Probability.StoppedProgressive
 import LevyStochCalc.Probability.ExitTime
 import LevyStochCalc.Probability.OpenExitTime
+import LevyStochCalc.Probability.EnergyHitting
+import LevyStochCalc.Probability.PathSup
 import LevyStochCalc.Probability.ProgressiveCadlag
 import LevyStochCalc.Probability.Predictable
 import LevyStochCalc.Probability.PredictableModification
@@ -85,6 +87,7 @@ import LevyStochCalc.Poisson.FiniteActivity
 import LevyStochCalc.Poisson.Atomic
 import LevyStochCalc.Poisson.Compensator
 import LevyStochCalc.Poisson.CompensatorL1
+import LevyStochCalc.Poisson.CompensationFormula
 import LevyStochCalc.Poisson.JumpSum
 import LevyStochCalc.Poisson.JumpTimes
 import LevyStochCalc.Poisson.JumpTimesEnum
@@ -94,6 +97,8 @@ import LevyStochCalc.Poisson.CompensatedNonpos
 import LevyStochCalc.Poisson.SimplePathwise
 import LevyStochCalc.Poisson.MarkStepPathwise
 import LevyStochCalc.Poisson.PathwiseIdentity
+import LevyStochCalc.Poisson.PathwiseMartingale
+import LevyStochCalc.Poisson.CompensatedPathwise
 import LevyStochCalc.Poisson.Simplicity
 import LevyStochCalc.Poisson.ChainRule
 import LevyStochCalc.Poisson.StrictCount
@@ -184,6 +189,10 @@ import LevyStochCalc.Poisson.PerpBridge
 -- Layer 0.5: martingale path regularity (càdlàg modifications)
 import LevyStochCalc.Martingale.RightCont
 import LevyStochCalc.Martingale.BDGTwo
+import LevyStochCalc.Martingale.Lenglart
+import LevyStochCalc.Martingale.BDGOne
+import LevyStochCalc.Martingale.LocalIntegral
+import LevyStochCalc.Martingale.LocalWeight
 import LevyStochCalc.Martingale.CadlagModification
 import LevyStochCalc.Martingale.SquareCompensator
 
@@ -578,6 +587,19 @@ import LevyStochCalc.BSDEJ.PicardIteratesCauchy
 import LevyStochCalc.BSDEJ.Bridge
 import LevyStochCalc.BSDEJ.PicardLimit
 import LevyStochCalc.BSDEJ.ExistenceUniqueness
+import LevyStochCalc.BSDEJ.Linear
+import LevyStochCalc.BSDEJ.LinearItoLevy
+import LevyStochCalc.BSDEJ.LinearDecomposition
+import LevyStochCalc.BSDEJ.LinearLegIsometry
+import LevyStochCalc.BSDEJ.LinearEnergy
+import LevyStochCalc.BSDEJ.LinearSupBound
+import LevyStochCalc.BSDEJ.LinearEstimate
+import LevyStochCalc.BSDEJ.LinearForward
+import LevyStochCalc.BSDEJ.LinearWeightedEnergy
+import LevyStochCalc.BSDEJ.LinearSub
+import LevyStochCalc.BSDEJ.LinearIntegrableDrift
+import LevyStochCalc.BSDEJ.LinearMeasurableDrift
+import LevyStochCalc.BSDEJ.LinearEnergyAt
 import LevyStochCalc.BSDEJ.UniquenessIndistinguishable
 
 -- Layer 4: BSDEJ path regularity

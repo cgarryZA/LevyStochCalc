@@ -237,7 +237,8 @@ LevyStochCalc/
 │                        and its algebra, Itô's formula, the Brownian PRP
 ├── Poisson/           — Poisson random measures, the compensated L² Itô-Lévy
 │                        integral, mark-step calculus
-├── Martingale/        — right-continuity, càdlàg modification, BDG, compensators
+├── Martingale/        — right-continuity, càdlàg modification, BDG, compensators,
+│                        local stochastic integrals along stopping times
 ├── Driver/            — the joint Lévy driver (W, N): existence, germ
 │                        independence, the càdlàg conditional-expectation martingale
 ├── Ito/               — the jump-diffusion setting, the Itô-Lévy formula
@@ -246,7 +247,7 @@ LevyStochCalc/
 │                        and the Picard well-posedness chain
 └── BSDEJ/             — the BSDEJ data and solution predicate, the Picard map,
                          interval time-averages, the conditional-expectation
-                         bridge to the PRP
+                         bridge to the PRP, linear equations with a random drift
 ```
 
 Module-level detail is in each file's docstring; `tools/import_contract.md` lists the 17
