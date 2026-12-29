@@ -616,6 +616,24 @@ import LevyStochCalc.BSDEJ.CellRateGaussian
 import LevyStochCalc.BSDEJ.CellRateHorizon
 import LevyStochCalc.BSDEJ.CellRateGaussianMultiAverage
 import LevyStochCalc.BSDEJ.CellRateGaussianMulti
+import LevyStochCalc.BSDEJ.HilbertCellGrid
+import LevyStochCalc.BSDEJ.HilbertCellAverage
+import LevyStochCalc.BSDEJ.HilbertCellPythagoras
+import LevyStochCalc.BSDEJ.HilbertCellDefect
+import LevyStochCalc.BSDEJ.HilbertCellLagged
+import LevyStochCalc.BSDEJ.HilbertCellConvergence
+import LevyStochCalc.BSDEJ.HilbertCellProjection
+import LevyStochCalc.BSDEJ.HilbertCellRate
+import LevyStochCalc.BSDEJ.HilbertCellResidual
+import LevyStochCalc.BSDEJ.HilbertCellRateVariation
+import LevyStochCalc.Poisson.CountIntegrationByParts
+import LevyStochCalc.Poisson.AddOnePointSimple
+import LevyStochCalc.Poisson.DeterministicKernel
+import LevyStochCalc.Poisson.AddOnePoint
+import LevyStochCalc.Poisson.CompensatedCountPairing
+import LevyStochCalc.Driver.AddOnePointRepresentation
+import LevyStochCalc.Driver.BrownianIntegrandZero
+import LevyStochCalc.BSDEJ.AddOnePointCell
 
 /-!
 # LevyStochCalc — root aggregator

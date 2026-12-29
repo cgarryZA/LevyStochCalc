@@ -8,6 +8,19 @@ refactors and documentation are not listed; git has those.
 
 ### Added
 
+- `BSDEJ/HilbertCell*.lean`: the conditional cell average and cell-projection defect of a
+  Hilbert-space-valued process, with first-order rates `cellDefect_le_of_projection` and
+  `cellDefect_le_of_projection_variation` for the projection of a family that is Lipschitz, or
+  of bounded variation, in time.
+- `Poisson/AddOnePoint*.lean`, `Poisson/CountIntegrationByParts.lean`,
+  `Poisson/DeterministicKernel.lean`, `Poisson/CompensatedCountPairing.lean`: the add-one-point
+  pairing of a Lipschitz function of a compensated Poisson integral with a compensated count.
+- `Driver/AddOnePointRepresentation.lean`, `Driver/BrownianIntegrandZero.lean`,
+  `BSDEJ/AddOnePointCell.lean`: the jump integrand in the representation of such a functional,
+  the vanishing of its Brownian integrand, and the resulting cell identity.
+
+### Added
+
 Moved from
 [mvfbsdej-well-posedness-lean](https://github.com/cgarryZA/mvfbsdej-well-posedness-lean) at
 `b24d61d`, with the namespaces of this library:
