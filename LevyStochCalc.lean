@@ -641,6 +641,19 @@ import LevyStochCalc.Poisson.WeightedFibre
 import LevyStochCalc.Poisson.ProductKernel
 import LevyStochCalc.BSDEJ.HilbertCellAffine
 import LevyStochCalc.BSDEJ.AddOnePointRate
+import LevyStochCalc.Probability.GaussianLipschitz
+import LevyStochCalc.Probability.GaussianPairPairing
+import LevyStochCalc.Brownian.DeterministicIntegrand
+import LevyStochCalc.Brownian.HorizonPast
+import LevyStochCalc.Brownian.DeterministicTrig
+import LevyStochCalc.Brownian.DeterministicCharacter
+import LevyStochCalc.Brownian.DeterministicPair
+import LevyStochCalc.Brownian.EuclideanFibre
+import LevyStochCalc.Driver.GaussianShiftRepresentation
+import LevyStochCalc.BSDEJ.HilbertCellProjectionBound
+import LevyStochCalc.BSDEJ.GaussianShiftCell
+import LevyStochCalc.BSDEJ.GaussianShiftRate
+import LevyStochCalc.BSDEJ.AddOnePointEnergy
 
 /-!
 # LevyStochCalc — root aggregator

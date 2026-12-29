@@ -26,6 +26,19 @@ refactors and documentation are not listed; git has those.
   `L²(ν)`-valued process of a marked integrand), `Poisson/ProductKernel.lean`, and
   `BSDEJ/HilbertCellAffine.lean` (the cell-projection defect under affine maps, linear
   isometries and modification).
+- `Driver/GaussianShiftRepresentation.lean`, `BSDEJ/GaussianShiftCell.lean`,
+  `BSDEJ/GaussianShiftRate.lean`: for the Brownian integrand `Z` of a Lipschitz function `F` of
+  `ℓ + ∫ γ(s) σ dW + ∫∫ k dÑ` with deterministic kernels, the identity
+  `ae_integral_mul_brownianIntegrand_eq` (`𝔼[G Z_t] = γ(t) σ 𝔼[G F'(L)]`), the first-order rate
+  `cellDefect_smul_euclidean_le` of the `ℝ^d`-valued process `c(s) Z_s`,
+  `cellDefect_le_of_ae_eq_affine_euclidean` for an affine function of it, and its energy bound.
+  `BSDEJ/HilbertCellProjectionBound.lean` and `BSDEJ/AddOnePointEnergy.lean` give the general
+  energy bound and the one for the jump integrand. Supporting modules:
+  `Probability/GaussianLipschitz.lean` (Gaussian integration by parts for Lipschitz functions),
+  `Probability/GaussianPairPairing.lean`, `Brownian/DeterministicIntegrand.lean`,
+  `Brownian/DeterministicTrig.lean`, `Brownian/DeterministicCharacter.lean`,
+  `Brownian/DeterministicPair.lean` (Itô integrals of deterministic kernels are conditionally
+  Gaussian), `Brownian/HorizonPast.lean` and `Brownian/EuclideanFibre.lean`.
 
 ### Added
 
