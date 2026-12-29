@@ -663,6 +663,18 @@ import LevyStochCalc.Poisson.CompensatedTimeShift
 import LevyStochCalc.Driver.Shift.Basic
 import LevyStochCalc.Driver.Shift.Germ
 import LevyStochCalc.Driver.Shift.Integral
+import LevyStochCalc.Probability.WeightedCharacter
+import LevyStochCalc.Probability.GaussianShiftEstimate
+import LevyStochCalc.Probability.CondGaussianVector
+import LevyStochCalc.Brownian.IncrementVector
+import LevyStochCalc.Poisson.AddOnePointVector
+import LevyStochCalc.Driver.RepresentationStability
+import LevyStochCalc.Driver.AddOnePointVector
+import LevyStochCalc.Driver.GaussianShiftVector
+import LevyStochCalc.BSDEJ.HilbertCellDifference
+import LevyStochCalc.BSDEJ.AddOnePointVectorCell
+import LevyStochCalc.BSDEJ.GaussianShiftVectorCell
+import LevyStochCalc.BSDEJ.FrozenCell
 
 /-!
 # LevyStochCalc — root aggregator

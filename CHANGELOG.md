@@ -47,6 +47,18 @@ refactors and documentation are not listed; git has those.
   `stochasticIntegral_shift_N`). Supporting modules: `Probability/ShiftFiltration.lean`,
   `Probability/TimeShiftEnergy.lean`, `Brownian/TimeShift.lean`, `Brownian/ItoTimeShift.lean`,
   `Poisson/TimeShift.lean` and `Poisson/CompensatedTimeShift.lean`.
+- `BSDEJ/FrozenCell.lean`: the two integrands on a cell `(p, q]` for a Lipschitz function `F` of a
+  random vector `L = ℓ + ∑_i (W^i_q − W^i_p) σ_i + ∫_p^q ∫ a dÑ` of `ℝⁿ`, up to an `L²` error in
+  the represented variable. The conditional cell integral of `U` is that of `F(L + a) − F(L)`
+  (`lintegral_condExp_cell_sub_addOnePoint_frozen_sq_le`), and that of `Z^j` is that of the finite
+  shift `η⁻¹ (F(L + η σ_j) − F(L))` up to an explicit error
+  (`lintegral_condExp_cell_sub_shift_frozen_sq_le`). The exact statements are in
+  `BSDEJ/AddOnePointVectorCell.lean` and `BSDEJ/GaussianShiftVectorCell.lean`. Supporting
+  modules: `Driver/AddOnePointVector.lean`, `Driver/GaussianShiftVector.lean`,
+  `Driver/RepresentationStability.lean` (the integrands depend continuously on the represented
+  variable), `Poisson/AddOnePointVector.lean`, `Brownian/IncrementVector.lean`,
+  `Probability/CondGaussianVector.lean`, `Probability/GaussianShiftEstimate.lean`,
+  `Probability/WeightedCharacter.lean` and `BSDEJ/HilbertCellDifference.lean`.
 
 ### Added
 
