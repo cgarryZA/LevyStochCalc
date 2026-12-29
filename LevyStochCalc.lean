@@ -634,6 +634,12 @@ import LevyStochCalc.Poisson.CompensatedCountPairing
 import LevyStochCalc.Driver.AddOnePointRepresentation
 import LevyStochCalc.Driver.BrownianIntegrandZero
 import LevyStochCalc.BSDEJ.AddOnePointCell
+import LevyStochCalc.Probability.L2Class
+import LevyStochCalc.Poisson.IntegrandFibre
+import LevyStochCalc.Poisson.WeightedFibre
+import LevyStochCalc.Poisson.ProductKernel
+import LevyStochCalc.BSDEJ.HilbertCellAffine
+import LevyStochCalc.BSDEJ.AddOnePointRate
 
 /-!
 # LevyStochCalc — root aggregator

@@ -18,6 +18,14 @@ refactors and documentation are not listed; git has those.
 - `Driver/AddOnePointRepresentation.lean`, `Driver/BrownianIntegrandZero.lean`,
   `BSDEJ/AddOnePointCell.lean`: the jump integrand in the representation of such a functional,
   the vanishing of its Brownian integrand, and the resulting cell identity.
+- `BSDEJ/AddOnePointRate.lean`: for the jump integrand `U` of a Lipschitz function of
+  `∫∫ γ(s) a(e) Ñ(ds, de)` and nondecreasing weights, the first-order rate
+  `cellDefect_smul_fibre_le` of the `L²(ν)`-valued process `c(s) U_s`, and
+  `cellDefect_le_of_ae_eq_affine` for an affine function of it. Supporting modules:
+  `Probability/L2Class.lean`, `Poisson/IntegrandFibre.lean`, `Poisson/WeightedFibre.lean` (the
+  `L²(ν)`-valued process of a marked integrand), `Poisson/ProductKernel.lean`, and
+  `BSDEJ/HilbertCellAffine.lean` (the cell-projection defect under affine maps, linear
+  isometries and modification).
 
 ### Added
 
