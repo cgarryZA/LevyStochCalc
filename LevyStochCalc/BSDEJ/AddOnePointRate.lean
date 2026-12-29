@@ -108,7 +108,7 @@ theorem cellDefect_smul_fibre_le
     {J U : MarkedHorizonIntegrand P ν ℱ T} {Z : ∀ _ : Fin d, HorizonIntegrand P ℱ T}
     {γ c : ℝ → ℝ} {a : E → ℝ} (ha : MemLp a 2 ν)
     (hJ : ∀ ω, ∀ s ∈ Set.Icc 0 T, ∀ e, J.toFun ω s e = γ s * a e) {ℓ L Y₀ : Ω → ℝ}
-    (hℓ : AEStronglyMeasurable[ℱ 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) {F : ℝ → ℝ} {K : ℝ≥0}
     (hF : LipschitzWith K F) (hY₀ : AEStronglyMeasurable[ℱ 0] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)
@@ -231,7 +231,7 @@ theorem cellDefect_le_of_ae_eq_affine
     {J U : MarkedHorizonIntegrand P ν ℱ T} {Z : ∀ _ : Fin d, HorizonIntegrand P ℱ T}
     {γ c : ℝ → ℝ} {a : E → ℝ} (ha : MemLp a 2 ν)
     (hJ : ∀ ω, ∀ s ∈ Set.Icc 0 T, ∀ e, J.toFun ω s e = γ s * a e) {ℓ L Y₀ : Ω → ℝ}
-    (hℓ : AEStronglyMeasurable[ℱ 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) {F : ℝ → ℝ} {K : ℝ≥0}
     (hF : LipschitzWith K F) (hY₀ : AEStronglyMeasurable[ℱ 0] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)

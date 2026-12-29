@@ -22,6 +22,8 @@ sides are continuous in the kernel for the `L²(ds ν)` distance.
 ## Main statements
 
 * `IsPoissonFiltration.integral_mul_comp_mul_compensated` — the pairing over a region.
+* `IsPoissonFiltration.integral_mul_comp_mul_compensated_of_isPoissonFiltration` — the same with
+  the integral and the past variables taken over two filtrations.
 * `IsPoissonFiltration.integral_mul_comp_mul_compensated_Ioc` — the pairing over `(p, q] × B`,
   with iterated integrals over the time and the marks.
 -/
@@ -190,24 +192,26 @@ theorem integral_mul_setIntegral_addOnePoint {F : ℝ → ℝ} {K : ℝ≥0} (hF
   rw [integral_prod _ (integrable_mul_addOnePoint hF hL hk hkμ hG hGb)]
   simp_rw [integral_const_mul]
 
-/-- **The add-one-point pairing.** For `L = ℓ + ∫_0^T ∫_E k dÑ` with a deterministic kernel `k`,
-`ℓ` square integrable and measurable at time `p`, `F` Lipschitz, `G` bounded and measurable at
-time `p`, and a region `C` after `p` of finite intensity,
+/-- **The add-one-point pairing, over two filtrations.** For `L = ℓ + ∫_0^T ∫_E k dÑ` with a
+deterministic kernel `k` integrated over a filtration `ℱ`, `F` Lipschitz, a region `C` after `p` of
+finite intensity, and `ℓ` square integrable and `G` bounded, both measurable at time `p` of a
+filtration `𝒢` for which `N` is a Poisson random measure,
 `𝔼[G F(L) Ñ(C)] = 𝔼[G ∫_C (F(L + k) - F(L)) d(ds ν)]`. -/
-theorem IsPoissonFiltration.integral_mul_comp_mul_compensated
-    {N : PoissonRandomMeasure.{u, v, w} P ν} (hℱ : IsPoissonFiltration N ℱ) (hT : 0 < T)
+theorem IsPoissonFiltration.integral_mul_comp_mul_compensated_of_isPoissonFiltration
+    {𝒢 : Filtration ℝ mΩ} {N : PoissonRandomMeasure.{u, v, w} P ν} (h𝒢 : IsPoissonFiltration N 𝒢)
+    (hℱ : IsPoissonFiltration N ℱ) (hT : 0 < T)
     (J : Compensated.MarkedHorizonIntegrand P ν ℱ T) {k : ℝ × E → ℝ}
     (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) {p : ℝ} (hp : 0 ≤ p) {C : Set (ℝ × E)}
     (hC : MeasurableSet C) (hCp : C ⊆ Set.Ioi p ×ˢ Set.univ) (hCfin : referenceIntensity ν C ≠ ⊤)
-    {G ℓ L : Ω → ℝ} (hG : Measurable[ℱ p] G) {M : ℝ} (hGb : ∀ ω, |G ω| ≤ M)
-    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    {G ℓ L : Ω → ℝ} (hG : Measurable[𝒢 p] G) {M : ℝ} (hGb : ∀ ω, |G ω| ≤ M)
+    (hℓ : AEStronglyMeasurable[𝒢 p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral N hℱ ω) {F : ℝ → ℝ} {K : ℝ≥0}
     (hF : LipschitzWith K F) :
     ∫ ω, G ω * F (L ω) * N.compensated C ω ∂P
       = ∫ ω, G ω * ∫ z in C, (F (L ω + k z) - F (L ω)) ∂(referenceIntensity ν) ∂P := by
   have hkm := J.measurable_kernel hJ
   have hk2 := J.memLp_kernel hJ
-  have hGm : Measurable G := hG.mono (ℱ.le p) le_rfl
+  have hGm : Measurable G := hG.mono (𝒢.le p) le_rfl
   obtain ⟨ℓ', hℓ'm, hℓ'⟩ := hℓ
   have hℓ'2 : MemLp ℓ' 2 P := hℓ2.ae_eq hℓ'
   set L' : Ω → ℝ := fun ω => ℓ' ω + J.integral N hℱ ω with hL'
@@ -257,7 +261,7 @@ theorem IsPoissonFiltration.integral_mul_comp_mul_compensated
   have hstep : ∀ n, ∫ ω, G ω * F (Ln n ω) * N.compensated C ω ∂P
       = ∫ q, G q.1 * (F (Ln n q.1 + f n q.2) - F (Ln n q.1))
           ∂(P.prod ((referenceIntensity ν).restrict C)) := fun n =>
-    (hℱ.integral_mul_comp_simple_mul_compensated hp hC hCp hCfin (f n) (hfin n) hG hGb
+    (h𝒢.integral_mul_comp_simple_mul_compensated hp hC hCp hCfin (f n) (hfin n) hG hGb
       hℓ'm.measurable hℓ'2 hF).trans
       (integral_mul_setIntegral_addOnePoint hF hGm hGb (hLn2 n).1 (f n).measurable (hfC n))
   have hlimL := tendsto_integral_mul_comp_mul hF hGm hGb
@@ -273,6 +277,24 @@ theorem IsPoissonFiltration.integral_mul_comp_mul_compensated
     rw [hω]
   · filter_upwards [hLL'] with ω hω
     rw [hω]
+
+/-- **The add-one-point pairing.** For `L = ℓ + ∫_0^T ∫_E k dÑ` with a deterministic kernel `k`,
+`ℓ` square integrable and measurable at time `p`, `F` Lipschitz, `G` bounded and measurable at
+time `p`, and a region `C` after `p` of finite intensity,
+`𝔼[G F(L) Ñ(C)] = 𝔼[G ∫_C (F(L + k) - F(L)) d(ds ν)]`. -/
+theorem IsPoissonFiltration.integral_mul_comp_mul_compensated
+    {N : PoissonRandomMeasure.{u, v, w} P ν} (hℱ : IsPoissonFiltration N ℱ) (hT : 0 < T)
+    (J : Compensated.MarkedHorizonIntegrand P ν ℱ T) {k : ℝ × E → ℝ}
+    (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) {p : ℝ} (hp : 0 ≤ p) {C : Set (ℝ × E)}
+    (hC : MeasurableSet C) (hCp : C ⊆ Set.Ioi p ×ˢ Set.univ) (hCfin : referenceIntensity ν C ≠ ⊤)
+    {G ℓ L : Ω → ℝ} (hG : Measurable[ℱ p] G) {M : ℝ} (hGb : ∀ ω, |G ω| ≤ M)
+    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral N hℱ ω) {F : ℝ → ℝ} {K : ℝ≥0}
+    (hF : LipschitzWith K F) :
+    ∫ ω, G ω * F (L ω) * N.compensated C ω ∂P
+      = ∫ ω, G ω * ∫ z in C, (F (L ω + k z) - F (L ω)) ∂(referenceIntensity ν) ∂P :=
+  hℱ.integral_mul_comp_mul_compensated_of_isPoissonFiltration hℱ hT J hJ hp hC hCp hCfin hG hGb hℓ
+    hℓ2 hL hF
 
 /-- The reference intensity on a region `(p, q] × B` with `0 ≤ p` is a product measure. -/
 theorem referenceIntensity_restrict_Ioc_prod {p : ℝ} (hp : 0 ≤ p) (q : ℝ) (B : Set E) :

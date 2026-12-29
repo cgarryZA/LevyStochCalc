@@ -105,7 +105,7 @@ variable {J U : MarkedHorizonIntegrand P ν ℱ T} {Z : ∀ _ : Fin d, HorizonIn
 /-- **The jump integrand of `F(L)`, over a region of finite intensity.** -/
 theorem integral_mul_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
     (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) (hp : 0 ≤ p) (hpT : p ≤ T)
-    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) (hF : LipschitzWith K F)
     (hY₀ : AEStronglyMeasurable[ℱ p] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)
@@ -124,8 +124,9 @@ theorem integral_mul_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
       hY₀ hY₀2,
     ← integral_mul_setIntegral_addOnePoint hF (hG.mono (ℱ.le p) le_rfl) hGb hL2.1
       (J.measurable_kernel hJ) hki,
-    ← hℱN.integral_mul_comp_mul_compensated hT J hJ hp hC
-      (hCT.trans (Set.prod_mono (fun _ h => h.1) le_rfl)) hCfin hG hGb hℓ hℓ2 hL hF]
+    ← 𝒲.isPoisson.integral_mul_comp_mul_compensated_of_isPoissonFiltration hℱN hT J hJ hp hC
+      (hCT.trans (Set.prod_mono (fun _ h => h.1) le_rfl)) hCfin (hG.mono (𝒲.poisson_le p) le_rfl)
+      hGb hℓ hℓ2 hL hF]
   refine integral_congr_ae ?_
   filter_upwards [hrep] with ω hω
   rw [← hω]
@@ -164,7 +165,7 @@ theorem memLp_addOnePoint (hF : LipschitzWith K F) (hL : AEStronglyMeasurable L 
 /-- **The jump integrand of `F(L)` at almost every time and mark after `p`.** -/
 theorem ae_integral_mul_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
     (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) (hp : 0 ≤ p) (hpT : p ≤ T)
-    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) (hF : LipschitzWith K F)
     (hY₀ : AEStronglyMeasurable[ℱ p] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)
@@ -213,7 +214,7 @@ theorem ae_integral_mul_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T
 on a region `C` after `p`, of finite intensity or not. -/
 theorem integral_mul_weight_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
     (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) (hp : 0 ≤ p) (hpT : p ≤ T)
-    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) (hF : LipschitzWith K F)
     (hY₀ : AEStronglyMeasurable[ℱ p] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)
@@ -243,7 +244,7 @@ deterministic weight `φ`, square integrable on `(p, q] × B`,
 `𝔼[1_A ∫_p^q ∫_B φ U dν ds] = 𝔼[1_A ∫_p^q ∫_B φ (F(L + k) - F(L)) dν ds]`. -/
 theorem setIntegral_Icc_jumpIntegrand_eq (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
     (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) (hp : 0 ≤ p) {q : ℝ} (hpq : p ≤ q) (hq : q ≤ T)
-    (hℓ : AEStronglyMeasurable[ℱ p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger p] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) (hF : LipschitzWith K F)
     (hY₀ : AEStronglyMeasurable[ℱ p] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)

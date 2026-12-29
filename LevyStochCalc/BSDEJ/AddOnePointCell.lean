@@ -43,7 +43,7 @@ theorem condExp_cell_ae_eq_addOnePoint
     (hℱN : IsPoissonFiltration D.N ℱ) (𝒲 : CrossWitness D ℱ) (hT : 0 < T)
     {J U : MarkedHorizonIntegrand P ν ℱ T} {Z : ∀ _ : Fin d, HorizonIntegrand P ℱ T}
     {k : ℝ × E → ℝ} (hJ : ∀ ω s e, J.toFun ω s e = k (s, e)) {ℓ L Y₀ : Ω → ℝ}
-    (hℓ : AEStronglyMeasurable[ℱ 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
+    (hℓ : AEStronglyMeasurable[𝒲.poissonLarger 0] ℓ P) (hℓ2 : MemLp ℓ 2 P)
     (hL : L =ᵐ[P] fun ω => ℓ ω + J.integral D.N hℱN ω) {F : ℝ → ℝ} {K : ℝ≥0}
     (hF : LipschitzWith K F) (hY₀ : AEStronglyMeasurable[ℱ 0] Y₀ P) (hY₀2 : MemLp Y₀ 2 P)
     (hrep : (fun ω => F (L ω)) =ᵐ[P] fun ω => Y₀ ω + jointIntegral hcoord hℱN Z U ω)
@@ -80,6 +80,6 @@ theorem condExp_cell_ae_eq_addOnePoint
     exact integral_congr_ae (ae_restrict_of_ae hs)
   rw [hcongr hVU, hcongr hΨF]
   exact setIntegral_Icc_jumpIntegrand_eq hcoord hℱN 𝒲 hT hJ hp hpq.le hq
-    (hℓ.mono (ℱ.mono hp)) hℓ2 hL hF (hY₀.mono (ℱ.mono hp)) hY₀2 hrep hA hφ
+    (hℓ.mono (𝒲.poissonLarger.mono hp)) hℓ2 hL hF (hY₀.mono (ℱ.mono hp)) hY₀2 hrep hA hφ
 
 end LevyStochCalc.BSDEJ.HilbertCell

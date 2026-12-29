@@ -633,6 +633,7 @@ import LevyStochCalc.Poisson.AddOnePoint
 import LevyStochCalc.Poisson.CompensatedCountPairing
 import LevyStochCalc.Driver.AddOnePointRepresentation
 import LevyStochCalc.Driver.BrownianIntegrandZero
+import LevyStochCalc.Driver.DeterministicItoMeasurable
 import LevyStochCalc.BSDEJ.AddOnePointCell
 import LevyStochCalc.Probability.L2Class
 import LevyStochCalc.Poisson.IntegrandFibre

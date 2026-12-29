@@ -6006,6 +6006,9 @@ import LevyStochCalc
 #print axioms LevyStochCalc.Driver.LevyDriver.ae_eq_zero_of_energy_eq_zero
 #print axioms LevyStochCalc.Driver.LevyDriver.ae_integral_mul_jumpIntegrand_eq
 #print axioms LevyStochCalc.Driver.LevyDriver.aestronglyMeasurable_integral_deterministic
+#print axioms LevyStochCalc.Driver.LevyDriver.aestronglyMeasurable_ito_deterministic
+#print axioms LevyStochCalc.Driver.LevyDriver.aestronglyMeasurable_vectorIntegral_deterministic
+#print axioms LevyStochCalc.Driver.LevyDriver.naturalFiltration_le_aug_poissonLarger
 #print axioms LevyStochCalc.Driver.LevyDriver.brownianIntegrand_ae_eq_zero_of_comp
 #print axioms LevyStochCalc.Driver.LevyDriver.energy_brownianIntegrand_eq_zero
 #print axioms LevyStochCalc.Driver.LevyDriver.integral_mul_compensated_mul_jointIntegral
@@ -6034,6 +6037,7 @@ import LevyStochCalc
 #print axioms LevyStochCalc.Poisson.IsPoissonFiltration.indep_pastOutside
 #print axioms LevyStochCalc.Poisson.IsPoissonFiltration.integral_mul_comp_mul_compensated
 #print axioms LevyStochCalc.Poisson.IsPoissonFiltration.integral_mul_comp_mul_compensated_Ioc
+#print axioms LevyStochCalc.Poisson.IsPoissonFiltration.integral_mul_comp_mul_compensated_of_isPoissonFiltration
 #print axioms LevyStochCalc.Poisson.IsPoissonFiltration.integral_mul_comp_simple_mul_compensated
 #print axioms LevyStochCalc.Poisson.IsPoissonFiltration.measurable_pastOutside
 #print axioms LevyStochCalc.Poisson.PoissonRandomMeasure.integral_mul_comp_mul_compensated
