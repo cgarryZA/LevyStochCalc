@@ -683,6 +683,12 @@ import LevyStochCalc.BSDEJ.FrozenCellBrownian
 import LevyStochCalc.BSDEJ.FrozenCellJump
 import LevyStochCalc.BSDEJ.CellResidual
 import LevyStochCalc.BSDEJ.CellOrthogonalMartingale
+import LevyStochCalc.Probability.GaussianAverage
+import LevyStochCalc.Probability.GaussianAverageDeriv
+import LevyStochCalc.Probability.GaussianAverageSemigroup
+import LevyStochCalc.Probability.GaussianPoincare
+import LevyStochCalc.Probability.GaussianTilt
+import LevyStochCalc.Probability.GaussianVariableStep
 
 /-!
 # LevyStochCalc — root aggregator

@@ -52,4 +52,4 @@ roots = ["ItoLevyIsometryUsage", "NonvacuityDrivers", "NonvacuityItoLevy", "Nonv
   "NonvacuityRepresentationInitial", "NonvacuityCellRegularityGaussianMulti",
   "NonvacuityHilbertCellRate", "NonvacuityJumpFibreRate",
   "NonvacuityBrownianFibreRate", "NonvacuityDriverShift", "NonvacuityFrozenCell",
-  "NonvacuityCellOrthogonalMartingale"]
+  "NonvacuityCellOrthogonalMartingale", "NonvacuityGaussianAverage"]

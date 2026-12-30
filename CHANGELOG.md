@@ -74,6 +74,16 @@ refactors and documentation are not listed; git has those.
   `Driver/WindowIntegral.lean` (joint integrals over a window and their isometry),
   `BSDEJ/HilbertCellConstant.lean`, `BSDEJ/FrozenCellBrownian.lean`,
   `BSDEJ/FrozenCellJump.lean` and `BSDEJ/CellResidual.lean`.
+- `Probability/GaussianAverage.lean`, `Probability/GaussianAverageDeriv.lean`,
+  `Probability/GaussianAverageSemigroup.lean`: the average `gaussAvg v F y` of a continuous function
+  of linear growth against a centred real Gaussian law, its derivatives `gaussD1` and `gaussD2` in
+  `y`, the heat equation in the variance (`hasDerivAt_gaussAvg_var`), joint strict
+  differentiability, the semigroup and commutation rules, and sup-norm bounds.
+- `Probability/GaussianPoincare.lean`: the Gaussian Poincaré inequality centred at the base point,
+  `𝔼 (F(y + w) − F(y))² ≤ v 𝔼 F'(y + w)²` (`integral_sub_sq_gaussianReal_le`).
+- `Probability/GaussianTilt.lean`: `𝔼 |1 + κ w| ≤ 1 + 6 κ⁴ v²` (`integral_abs_one_add_mul_le`).
+- `Probability/GaussianVariableStep.lean`: a bound of the second derivative of `gaussAvg s₀ u` from
+  the size of one averaging step whose variance depends on the point (`gaussD2_sup_le_of_step`).
 
 ### Added
 
